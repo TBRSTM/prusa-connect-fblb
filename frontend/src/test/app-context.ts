@@ -41,6 +41,7 @@ import { FractalShares } from '../lib/stores/fractal-shares.svelte';
 import { FractalPrinters } from '../lib/stores/fractal-printers.svelte';
 import { FractalStores } from '../lib/stores/fractal-stores.svelte';
 import { Jobs } from '../lib/stores/jobs.svelte';
+import { JobWeights } from '../lib/stores/job-weights.svelte';
 import { LeftDatabases } from '../lib/stores/left-databases.svelte';
 import { ModuleCatalogue } from '../lib/stores/module-catalogue.svelte';
 import { ModuleOperations } from '../lib/stores/module-operations.svelte';
@@ -68,6 +69,7 @@ export const appContext = (
     deviceModels: new DeviceModels(client),
     jobs: new Jobs(client, fleet),
     jobDetail: (jobId) => new JobDetail(client, jobId),
+    jobWeights: () => new JobWeights(client),
     fleetListing: () => new FleetListing(client),
     session: new Session(client),
     accounts: new Accounts(client),

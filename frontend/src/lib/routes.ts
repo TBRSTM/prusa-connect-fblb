@@ -41,6 +41,8 @@ export const PATHS = {
   printerDetailTab: '/printers/:id/:tab',
   jobs: '/jobs',
   printerJobs: '/jobs/printer/:id',
+  // Before the print's own address, so the matcher takes it first.
+  jobWeights: '/jobs/weights',
   jobDetail: '/jobs/:id',
   storage: '/storage',
   // The old file address comes before the storage root, so the matcher

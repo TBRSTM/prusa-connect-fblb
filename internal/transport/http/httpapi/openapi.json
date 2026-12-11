@@ -1523,6 +1523,36 @@
         ],
         "type": "object"
       },
+      "CategoryWeight": {
+        "additionalProperties": false,
+        "properties": {
+          "filament_owner": {
+            "description": "Whose filament the prints used: business, personal, or empty for prints started without a label.",
+            "type": "string"
+          },
+          "grams": {
+            "description": "The grams of filament those prints took.",
+            "format": "double",
+            "type": "number"
+          },
+          "prints": {
+            "description": "How many prints finished under this label.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "project_type": {
+            "description": "What the prints were for: business, personal, or empty for prints started without a label, such as from the printer's own screen.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_type",
+          "filament_owner",
+          "prints",
+          "grams"
+        ],
+        "type": "object"
+      },
       "ClearedJobs": {
         "additionalProperties": false,
         "properties": {
@@ -3355,7 +3385,7 @@
             "type": "string"
           },
           "started_by": {
-            "description": "The principal who started the print through this server, such as user:ada. Present only for a caller holding view_audit on the printer, because who asked is audit. Absent for a print started at the machine or by a module.",
+            "description": "The principal who started the print through this server, such as user:ada. Absent for a print started at the machine or by a module.",
             "type": "string"
           },
           "started_by_name": {
@@ -4389,6 +4419,31 @@
           "storage",
           "source",
           "path"
+        ],
+        "type": "object"
+      },
+      "DeviceWeight": {
+        "additionalProperties": false,
+        "properties": {
+          "device_id": {
+            "description": "The printer, as the listing reports it.",
+            "type": "string"
+          },
+          "grams": {
+            "description": "The grams of filament those prints took, as given when each was started.",
+            "format": "double",
+            "type": "number"
+          },
+          "prints": {
+            "description": "How many prints finished on it.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id",
+          "prints",
+          "grams"
         ],
         "type": "object"
       },
@@ -5478,6 +5533,48 @@
           "items",
           "cursor",
           "limit"
+        ],
+        "type": "object"
+      },
+      "JobWeights": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "description": "One row per pair of project type and filament owner, heaviest first.",
+            "items": {
+              "$ref": "#/components/schemas/CategoryWeight"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "devices": {
+            "description": "One row per printer that finished a print in the range, heaviest first.",
+            "items": {
+              "$ref": "#/components/schemas/DeviceWeight"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "grams": {
+            "description": "The grams of filament those prints took.",
+            "format": "double",
+            "type": "number"
+          },
+          "prints": {
+            "description": "How many prints finished in the range, on the printers the caller may observe.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prints",
+          "grams",
+          "devices",
+          "categories"
         ],
         "type": "object"
       },
@@ -25644,6 +25741,125 @@
           "devices"
         ],
         "x-sample-query": "limit=50"
+      }
+    },
+    "/api/v1/jobs/weights": {
+      "get": {
+        "description": "The grams of filament the finished prints took, in all, by printer and by project type and filament owner. A print counts by the weight given when it was started, and a print that failed or was cancelled is left out, because that weight is not what it used.\n\n`from` and `to` bound when the prints ended. A `from` after a `to` is refused.\n\nIt takes observe on each device, resolved inside the query, so a printer the caller reaches nothing on adds nothing to any sum.",
+        "operationId": "get-job-weights",
+        "parameters": [
+          {
+            "description": "Only prints that ended at or after this instant, as RFC 3339. Omitted is no lower bound.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Only prints that ended at or after this instant, as RFC 3339. Omitted is no lower bound.",
+              "examples": [
+                "2026-09-01T00:00:00Z"
+              ],
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only prints that ended at or before this instant, as RFC 3339. Omitted is no upper bound.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Only prints that ended at or before this instant, as RFC 3339. Omitted is no upper bound.",
+              "examples": [
+                "2026-10-01T00:00:00Z"
+              ],
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "categories": [
+                    {
+                      "filament_owner": "business",
+                      "grams": 1100,
+                      "prints": 10,
+                      "project_type": "business"
+                    },
+                    {
+                      "filament_owner": "personal",
+                      "grams": 150.5,
+                      "prints": 3,
+                      "project_type": "personal"
+                    },
+                    {
+                      "filament_owner": "",
+                      "grams": 15,
+                      "prints": 1,
+                      "project_type": ""
+                    }
+                  ],
+                  "devices": [
+                    {
+                      "device_id": "9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93",
+                      "grams": 930.25,
+                      "prints": 9
+                    },
+                    {
+                      "device_id": "3c71e0b2-55a4-4d8e-9b1f-2a6d7c8e9f01",
+                      "grams": 335.25,
+                      "prints": 5
+                    }
+                  ],
+                  "grams": 1265.5,
+                  "prints": 14
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/JobWeights"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "The filament the fleet printed",
+        "tags": [
+          "devices"
+        ],
+        "x-sample-query": "from=2026-09-01T00:00:00Z"
       }
     },
     "/api/v1/jobs/{job_id}": {

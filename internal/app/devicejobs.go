@@ -563,12 +563,9 @@ func (d *devices) claimPrintLabels(
 // the table. The entry holds the print that is running; the store holds the one
 // before it, and holds both across a restart.
 func (d *devices) Jobs(ctx context.Context, principal string, id string) (httpapi.DeviceJobs, error) {
-	_, held, err := d.reachHolding(ctx, principal, id, authz.ActionObserve)
-	if err != nil {
+	if _, _, err := d.reachHolding(ctx, principal, id, authz.ActionObserve); err != nil {
 		return httpapi.DeviceJobs{}, err
 	}
-
-	audit := slices.Contains(held, authz.ActionViewAudit)
 
 	stored, err := d.records.DeviceJobs(ctx, id, currentAndLastJobs)
 	if err != nil {
@@ -580,7 +577,7 @@ func (d *devices) Jobs(ctx context.Context, principal string, id string) (httpap
 	names := map[string]string{}
 
 	for _, job := range stored {
-		rendered := d.auditedJobRender(ctx, job, audit, names)
+		rendered := d.namedJobRender(ctx, job, names)
 
 		if job.Running() {
 			if out.Current == nil {
@@ -613,8 +610,7 @@ func (d *devices) Job(ctx context.Context, principal string, jobID string) (http
 		return httpapi.DeviceJob{}, jobNotFound(jobID)
 	}
 
-	_, actions, err := d.reachHolding(ctx, principal, stored.DeviceID, authz.ActionObserve)
-	if err != nil {
+	if _, _, err = d.reachHolding(ctx, principal, stored.DeviceID, authz.ActionObserve); err != nil {
 		if refused, is := errors.AsType[*fault.Fault](err); is &&
 			(refused.Status() == http.StatusNotFound || refused.Status() == http.StatusForbidden) {
 			return httpapi.DeviceJob{}, jobNotFound(jobID)
@@ -623,7 +619,7 @@ func (d *devices) Job(ctx context.Context, principal string, jobID string) (http
 		return httpapi.DeviceJob{}, err
 	}
 
-	return d.auditedJobRender(ctx, stored, slices.Contains(actions, authz.ActionViewAudit), map[string]string{}), nil
+	return d.namedJobRender(ctx, stored, map[string]string{}), nil
 }
 
 // jobNotFound is the one refusal of a read by print id.
@@ -670,14 +666,13 @@ func jobRender(job devicestore.PrinterJob) httpapi.DeviceJob {
 	return out
 }
 
-// auditedJobRender is jobRender with who started the print, for a caller
-// holding view_audit on the printer. Who asked is audit, as it is for a
-// transfer. names remembers the usernames this answer already looked up.
-func (d *devices) auditedJobRender(
-	ctx context.Context, job devicestore.PrinterJob, audit bool, names map[string]string,
+// namedJobRender is jobRender with who started the print, by principal and
+// by username. names remembers the usernames this answer already looked up.
+func (d *devices) namedJobRender(
+	ctx context.Context, job devicestore.PrinterJob, names map[string]string,
 ) httpapi.DeviceJob {
 	out := jobRender(job)
-	if !audit || job.StartedBy == "" {
+	if job.StartedBy == "" {
 		return out
 	}
 
@@ -692,37 +687,6 @@ func (d *devices) auditedJobRender(
 	out.StartedByName = name
 
 	return out
-}
-
-// auditedDevices is the devices among these prints on which the caller holds
-// view_audit. One question is asked per device and not per print.
-func (d *devices) auditedDevices(
-	ctx context.Context, who authz.Subject, jobs []devicestore.PrinterJob,
-) (map[string]bool, error) {
-	audited := map[string]bool{}
-	asked := map[string]bool{}
-
-	for _, job := range jobs {
-		if job.StartedBy == "" || asked[job.DeviceID] {
-			continue
-		}
-
-		asked[job.DeviceID] = true
-
-		object, err := authz.NewObject(authz.TypeDevice, job.DeviceID)
-		if err != nil {
-			continue
-		}
-
-		held, err := d.graph.ObjectActions(ctx, who, object)
-		if err != nil {
-			return nil, err
-		}
-
-		audited[job.DeviceID] = slices.Contains(held, authz.ActionViewAudit)
-	}
-
-	return audited, nil
 }
 
 // jobOf is the print on one device as the listing carries it, and is nil for a
@@ -824,11 +788,6 @@ func (d *devices) JobHistory(
 
 	page := httpapi.DeviceJobPage{Items: make([]httpapi.DeviceJob, 0, limit), Limit: limit}
 
-	audited, err := d.auditedDevices(ctx, who, stored)
-	if err != nil {
-		return httpapi.DeviceJobPage{}, err
-	}
-
 	names := map[string]string{}
 
 	for index, job := range stored {
@@ -838,7 +797,7 @@ func (d *devices) JobHistory(
 			break
 		}
 
-		page.Items = append(page.Items, d.auditedJobRender(ctx, job, audited[job.DeviceID], names))
+		page.Items = append(page.Items, d.namedJobRender(ctx, job, names))
 	}
 
 	return page, nil
@@ -878,11 +837,6 @@ func (d *devices) ListJobs(
 
 	page := httpapi.JobPage{Items: make([]httpapi.DeviceJob, 0, limit), Limit: limit}
 
-	audited, err := d.auditedDevices(ctx, who, stored)
-	if err != nil {
-		return httpapi.JobPage{}, err
-	}
-
 	names := map[string]string{}
 
 	for index, job := range stored {
@@ -892,7 +846,7 @@ func (d *devices) ListJobs(
 			break
 		}
 
-		page.Items = append(page.Items, d.auditedJobRender(ctx, job, audited[job.DeviceID], names))
+		page.Items = append(page.Items, d.namedJobRender(ctx, job, names))
 	}
 
 	return page, nil

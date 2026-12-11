@@ -198,6 +198,10 @@ func (noPrinters) ListJobs(context.Context, string, httpapi.JobQuery) (httpapi.J
 
 func (noPrinters) ClearJobs(context.Context, string, time.Time) (int64, error) { return 0, nil }
 
+func (noPrinters) JobWeights(context.Context, string, httpapi.JobWeightQuery) (httpapi.JobWeights, error) {
+	return httpapi.JobWeights{}, nil
+}
+
 func (noPrinters) Print(
 	context.Context, string, string, httpapi.DevicePrint,
 ) (httpapi.DevicePrintResult, error) {

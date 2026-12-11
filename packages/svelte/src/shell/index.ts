@@ -28,6 +28,13 @@ export {
 } from './jobs';
 export { FileDetailScreen } from './file-detail';
 export {
+  type JobWeightsAnswer,
+  type JobWeightsPeriod,
+  JobWeightsScreen,
+  type JobWeightsSource,
+  periodStart,
+} from './job-weights';
+export {
   JobDetailScreen,
   type JobDetailScreenProps,
   type JobSource,

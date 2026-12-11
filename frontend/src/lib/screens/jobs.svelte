@@ -101,6 +101,7 @@
   onClear={ctx.administers === true
     ? (before: Date) => jobs.clear(before)
     : undefined}
+  weightsHref={PATHS.jobWeights}
   onPrinted={(printers: readonly string[]) => {
     ctx.go(printedHref(printers));
   }}

@@ -1,6 +1,7 @@
 <!-- Every printer's prints in one list. -->
 <script lang="ts">
   import InboxIcon from '@lucide/svelte/icons/inbox';
+  import ScaleIcon from '@lucide/svelte/icons/scale';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
 
   import { PRINTER_STATE_LABEL_KEY, printerStateOf } from '../../domain';
@@ -63,6 +64,7 @@
     columns = [],
     cell,
     onClear,
+    weightsHref,
   }: JobsScreenProps = $props();
 
   const uid = $props.id();
@@ -256,6 +258,16 @@
 <div class="flex flex-col gap-4">
   <PageHeader title={t('jobs.title')}>
     {#snippet actions()}
+      {#if weightsHref}
+        <Button variant="secondary">
+          {#snippet child({ props }: { props: Record<string, unknown> })}
+            <a {...props} href={weightsHref}>
+              <ScaleIcon aria-hidden="true" />
+              {t('jobWeights.open')}
+            </a>
+          {/snippet}
+        </Button>
+      {/if}
       {#if onClear}
         <Button
           variant="secondary"

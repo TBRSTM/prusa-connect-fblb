@@ -199,6 +199,7 @@ var unboundGroups = []struct {
 			"get-developer-device-commands",
 			"get-device-capabilities",
 			"get-device-issue-vocabulary",
+			"get-job-weights",
 			"get-device-model-vocabulary",
 			"get-device-state-vocabulary",
 			"get-error-code-vocabulary",

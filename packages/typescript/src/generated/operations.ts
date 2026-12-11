@@ -74,6 +74,7 @@ export const operationTable = {
   "get-gcode-preset": { id: "get-gcode-preset", method: "GET", path: "/api/v1/gcode-presets/{name}", response: "json", anonymous: false },
   "get-health": { id: "get-health", method: "GET", path: "/api/v1/health", response: "json", anonymous: true },
   "get-job": { id: "get-job", method: "GET", path: "/api/v1/jobs/{job_id}", response: "json", anonymous: false },
+  "get-job-weights": { id: "get-job-weights", method: "GET", path: "/api/v1/jobs/weights", response: "json", anonymous: false },
   "get-link": { id: "get-link", method: "GET", path: "/api/v1/links/{name}", response: "json", anonymous: false },
   "get-metrics": { id: "get-metrics", method: "GET", path: "/metrics", response: "text", anonymous: false },
   "get-module-marketplace": { id: "get-module-marketplace", method: "GET", path: "/api/v1/modules/marketplace", response: "json", anonymous: false },
@@ -1035,6 +1036,18 @@ export interface Operations {
     },
     signal?: AbortSignal,
   ): Promise<operations["get-job"]["responses"][200]["content"]["application/json"]>;
+
+  /**
+   * GET /api/v1/jobs/weights
+   *
+   * The filament the fleet printed
+   */
+  getJobWeights(
+    request?: {
+      query?: operations["get-job-weights"]["parameters"]["query"];
+    },
+    signal?: AbortSignal,
+  ): Promise<operations["get-job-weights"]["responses"][200]["content"]["application/json"]>;
 
   /**
    * GET /api/v1/links/{name}
@@ -2594,6 +2607,7 @@ export function bindOperations(transport: Transport): Operations {
     getGcodePreset: (request, signal) => transport.call(operationTable["get-gcode-preset"], request, signal),
     getHealth: (request = {}, signal) => transport.call(operationTable["get-health"], request, signal),
     getJob: (request, signal) => transport.call(operationTable["get-job"], request, signal),
+    getJobWeights: (request = {}, signal) => transport.call(operationTable["get-job-weights"], request, signal),
     getLink: (request, signal) => transport.call(operationTable["get-link"], request, signal),
     getMetrics: (request = {}, signal) => transport.call(operationTable["get-metrics"], request, signal),
     getModuleMarketplace: (request = {}, signal) => transport.call(operationTable["get-module-marketplace"], request, signal),

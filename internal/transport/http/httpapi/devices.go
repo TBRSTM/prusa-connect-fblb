@@ -202,6 +202,10 @@ type DeviceFleet interface {
 	// an organization administrator; the route checks it.
 	ClearJobs(ctx context.Context, principal string, before time.Time) (int64, error)
 
+	// JobWeights sums the filament the finished prints took on every device
+	// the caller may observe, by device and by label.
+	JobWeights(ctx context.Context, principal string, query JobWeightQuery) (JobWeights, error)
+
 	// Print relays a file from one of this deployment's storages onto a printer
 	// and starts it, and prints a file the printer already holds when the
 	// request names no storage. It takes operate on the printer and
@@ -839,6 +843,7 @@ func registerDevices(api huma.API, fleet DeviceFleet) {
 	registerDeviceJobHistory(api, fleet)
 	registerJob(api, fleet)
 	registerListJobs(api, fleet)
+	registerJobWeights(api, fleet)
 	registerSendCommand(api, fleet)
 	registerDeviceFiles(api, fleet)
 	registerSetDeviceTags(api, fleet)

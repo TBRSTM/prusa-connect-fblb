@@ -70,6 +70,7 @@
   import { AppVersion } from './lib/stores/app-version.svelte';
   import { type AppContext, type AppScreen, screenFor } from './lib/screens';
   import { LiveUpdates } from './lib/stores/live-updates.svelte';
+  import { JobWeights } from './lib/stores/job-weights.svelte';
   import { PrintLabelPrompt } from './lib/stores/print-label-prompt.svelte';
   import { debounced, moduleRefresh } from './lib/stores/module-refresh';
   import {
@@ -417,6 +418,7 @@
       return person.jobs;
     },
     jobDetail: (jobId) => new JobDetail(client, jobId),
+    jobWeights: () => new JobWeights(client),
     fleetListing: () => new FleetListing(client),
     get storage() {
       return person.storage;
