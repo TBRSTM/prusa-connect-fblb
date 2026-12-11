@@ -196,6 +196,8 @@ func (noPrinters) ListJobs(context.Context, string, httpapi.JobQuery) (httpapi.J
 	return httpapi.JobPage{Items: []httpapi.DeviceJob{}}, nil
 }
 
+func (noPrinters) ClearJobs(context.Context, string, time.Time) (int64, error) { return 0, nil }
+
 func (noPrinters) Print(
 	context.Context, string, string, httpapi.DevicePrint,
 ) (httpapi.DevicePrintResult, error) {

@@ -25,6 +25,7 @@ import type {
   Transfers,
 } from '@prusa/connect-ui/data';
 import { runningTransferOf, TRANSFER_RUNNING } from '@prusa/connect-ui/data';
+import type { PrintLabel } from '@prusa/connect-ui/domain';
 
 /** What this store reads of the Storage store. */
 export type SendsStorage = Pick<
@@ -142,6 +143,8 @@ interface Job {
   readonly destination: string;
   /** True when the printer starts the file once it lands. */
   readonly print: boolean;
+  /** What the print is for. A file to be printed carries one. */
+  readonly label?: PrintLabel | undefined;
   /** True when the file is a firmware image to be flashed once it lands. */
   readonly flash?: boolean;
   readonly step: SendStep;
@@ -428,7 +431,8 @@ export class Sends {
    * again: this send waits for that upload, then sends to its own printer. A
    * file is the same when its name, size and last change time match.
    *
-   * `print` starts the file once it lands. For a file that goes up to this
+   * `print` starts the file once it lands, labelled with `label`, which the
+   * core requires of every print. For a file that goes up to this
    * server, the server sends it and starts it in one request, so the print
    * goes on when the page is closed. A file sent straight is started by the
    * page once the server says it landed, so it counts as `uploading` until
@@ -466,6 +470,7 @@ export class Sends {
     {
       keep,
       print = false,
+      label,
       flash = false,
       stream = false,
       onRefused,
@@ -474,6 +479,7 @@ export class Sends {
     }: {
       keep?: string | undefined;
       print?: boolean;
+      label?: PrintLabel | undefined;
       flash?: boolean;
       stream?: boolean;
       onRefused?: (ended: PrintEnd) => void;
@@ -502,7 +508,8 @@ export class Sends {
       streamed,
       followUp: streamed && (print || onItsWay !== undefined),
       destination: `${directory}/${file.name}`,
-      print,
+      print: print && label !== undefined,
+      label,
       flash,
       step,
       sent: 0,
@@ -705,6 +712,7 @@ export class Sends {
       this.#put({ ...job, step: 'sending' });
       const ended = await transfers.upload(file, job.destination, {
         print: job.print,
+        label: job.label,
         flash: job.flash,
       });
       if (resets !== this.#resets) return 'cancelled';
@@ -788,11 +796,12 @@ export class Sends {
       return end;
     };
 
-    if (job.print) {
+    if (job.print && job.label !== undefined) {
       const printed = await transfers.print(
         storage,
         job.source,
         job.destination,
+        job.label,
       );
       if (resets !== this.#resets) return 'cancelled';
       this.#end(job.id);

@@ -12,6 +12,12 @@ import {
 } from './stubs';
 import { createTransfers } from './transfers.svelte';
 
+const label = {
+  projectType: 'business',
+  filamentOwner: 'personal',
+  filamentG: 12.5,
+} as const;
+
 const transferOf = (
   transferId: string,
   state = 'sending',
@@ -748,6 +754,7 @@ describe('Transfers', () => {
       'local',
       'cube.bgcode',
       'usb/cube.bgcode',
+      label,
     );
 
     expect(calls.sent).toEqual(['cube.bgcode']);
@@ -774,6 +781,7 @@ describe('Transfers', () => {
       'local',
       'cube.bgcode',
       'usb/cube.bgcode',
+      label,
     );
 
     expect(answered?.answer?.ok).toBe(false);
@@ -802,11 +810,16 @@ describe('Transfers', () => {
     };
     const store = createTransfers(client, 'printer-1');
 
-    await store.print('local', 'a.bgcode', 'usb/a.bgcode');
+    await store.print('local', 'a.bgcode', 'usb/a.bgcode', label);
     const printed = await store.printTaken();
 
     // The second request names the printer's file alone, so nothing is sent.
-    expect(bodies[1]).toEqual({ path: 'usb/a.bgcode' });
+    expect(bodies[1]).toEqual({
+      path: 'usb/a.bgcode',
+      project_type: 'business',
+      filament_owner: 'personal',
+      filament_g: 12.5,
+    });
     expect(printed?.answer?.ok).toBe(false);
     expect(printed?.fault?.message).toBe('the printer is busy');
     expect(store.error?.message).toBe('the printer is busy');
@@ -825,7 +838,7 @@ describe('Transfers', () => {
     };
     const store = createTransfers(client, 'printer-1');
 
-    await store.print('local', 'a.bgcode', 'usb/a.bgcode');
+    await store.print('local', 'a.bgcode', 'usb/a.bgcode', label);
     const printed = await store.printTaken();
 
     expect(printed?.answer).toBeUndefined();
@@ -855,7 +868,7 @@ describe('Transfers', () => {
     };
     const store = createTransfers(client, 'printer-1');
 
-    await store.print('local', 'a.bgcode', 'usb/a.bgcode');
+    await store.print('local', 'a.bgcode', 'usb/a.bgcode', label);
 
     expect(store.error).toBeUndefined();
     expect(store.taken).toEqual({
@@ -863,6 +876,7 @@ describe('Transfers', () => {
       source: 'a.bgcode',
       path: 'usb/a.bgcode',
       print: true,
+      label,
       readOnly: false,
     });
 
@@ -1573,7 +1587,7 @@ describe('Transfers.upload', () => {
     const f = straight();
     const store = createTransfers(f.client, 'printer-1');
 
-    const ended = store.upload(file, 'usb/cube.bgcode', { print: true });
+    const ended = store.upload(file, 'usb/cube.bgcode', { print: true, label });
     await drain();
     f.sent[0]?.answer();
     const answer = await ended;

@@ -14,6 +14,19 @@ import {
   type PrintClient,
 } from './print';
 
+const label = {
+  projectType: 'business',
+  filamentOwner: 'personal',
+  filamentG: 12.5,
+} as const;
+
+// The label as the route's body spells it.
+const labelled = {
+  project_type: 'business',
+  filament_owner: 'personal',
+  filament_g: 12.5,
+};
+
 const usb: DeviceStorage = {
   free_space: 1_000_000,
   mountpoint: '/usb',
@@ -79,12 +92,14 @@ describe('printStoredFile', () => {
       name: 'bracket.bgcode',
       source: 'models/bracket.bgcode',
       storage: 'local',
+      label,
     });
 
     expect(sent).toEqual([
       {
         body: {
           path: 'usb/bracket.bgcode',
+          ...labelled,
           source: 'models/bracket.bgcode',
           storage: 'local',
         },
@@ -102,6 +117,7 @@ describe('printStoredFile', () => {
       name: 'bracket.bgcode',
       source: 'models/bracket.bgcode',
       storage: 'local',
+      label,
     });
 
     expect(asked).toEqual([
@@ -124,6 +140,7 @@ describe('printStoredFile', () => {
         name: 'bracket.bgcode',
         source: 'models/bracket.bgcode',
         storage: 'local',
+        label,
       }),
     ).rejects.toMatchObject({ code: NO_PRINTER_STORAGE });
     expect(sent).toEqual([]);
@@ -141,6 +158,7 @@ describe('printStoredFile', () => {
         name: 'bracket.bgcode',
         source: 'models/bracket.bgcode',
         storage: 'local',
+        label,
       }),
     ).rejects.toMatchObject({ code: PRINTER_STORAGES_UNKNOWN });
     expect(sent).toEqual([]);
@@ -164,6 +182,7 @@ describe('the print request the domain declares', () => {
   it('keeps the shape the route takes', () => {
     const request: PrintRequest = {
       deviceId: 'printer-1',
+      label,
       path: 'usb/bracket.bgcode',
       source: 'models/bracket.bgcode',
       storage: 'local',
@@ -188,11 +207,18 @@ describe('startPrint', () => {
       },
     };
 
-    await startPrint(counting, { deviceId: 'mk4', path: 'usb/bracket.bgcode' });
+    await startPrint(counting, {
+      deviceId: 'mk4',
+      path: 'usb/bracket.bgcode',
+      label,
+    });
 
     expect(asked).toEqual([]);
     expect(sent).toEqual([
-      { path: { device_id: 'mk4' }, body: { path: 'usb/bracket.bgcode' } },
+      {
+        path: { device_id: 'mk4' },
+        body: { path: 'usb/bracket.bgcode', ...labelled },
+      },
     ]);
   });
 
@@ -223,6 +249,7 @@ describe('startPrint', () => {
       path: 'bracket.bgcode',
       source: 'models/bracket.bgcode',
       storage: 'local',
+      label,
     });
 
     expect(sent).toEqual([
@@ -230,6 +257,7 @@ describe('startPrint', () => {
         path: { device_id: 'mk4' },
         body: {
           path: 'usb/bracket.bgcode',
+          ...labelled,
           source: 'models/bracket.bgcode',
           storage: 'local',
         },
@@ -249,7 +277,7 @@ describe('printOnEach', () => {
   });
 
   const requestsFor = (ids: readonly string[]): PrintRequest[] =>
-    ids.map((deviceId) => ({ deviceId, path: 'bracket.bgcode' }));
+    ids.map((deviceId) => ({ deviceId, label, path: 'bracket.bgcode' }));
 
   it('talks to no more printers at once than the limit', async () => {
     let open = 0;

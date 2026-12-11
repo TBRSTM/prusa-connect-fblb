@@ -120,6 +120,20 @@ describe('the jobs page', () => {
       .getByRole('button', { name: 'Actions for part-a.bgcode' })
       .click();
     await page.getByRole('menuitem', { name: 'Print again' }).click();
+    // Every print says what it is for and whose filament it uses.
+    for (const [field, answer] of [
+      ['Project type', 'Business'],
+      ['Filament used', 'Personal'],
+    ] as const) {
+      await page.getByRole('combobox', { name: field }).click();
+      await page.getByRole('option', { name: answer }).click();
+      await expect
+        .poll(() => document.querySelectorAll('[role="option"]').length)
+        .toBe(0);
+    }
+    await page
+      .getByRole('spinbutton', { name: 'Filament weight (g)' })
+      .fill('12.5');
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /^Print( on \d+ printers?)?$/ })
@@ -128,8 +142,18 @@ describe('the jobs page', () => {
     // The size the print recorded goes with the path, so the core starts no
     // file of another size there.
     await expect
+
       .poll(() => bodies)
-      .toStrictEqual([{ path: '/usb/part-a.bgcode', size: 4_096 }]);
+
+      .toStrictEqual([
+        {
+          path: '/usb/part-a.bgcode',
+          size: 4_096,
+          project_type: 'business',
+          filament_owner: 'personal',
+          filament_g: 12.5,
+        },
+      ]);
     await expect.poll(() => went).toEqual(['/printers/a']);
   });
 

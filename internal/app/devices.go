@@ -159,6 +159,12 @@ type devices struct {
 	// about to begin, until the row that print opens claims it. It is written
 	// on a caller's goroutine and read on the flush, so it carries its own.
 	printStarts *printStarts
+	// printLabels holds what the person who started the print each device is
+	// about to begin said about it, until the row that print opens claims it.
+	printLabels printLabels
+	// personName is the username behind a principal such as user:ada, and
+	// empty when no account holds it. Nil names nobody.
+	personName func(ctx context.Context, principal string) string
 
 	// identities binds a machine's fingerprint to the id this server addresses
 	// it by. It is the only place a device id is minted, and it

@@ -1,15 +1,20 @@
 <!-- Every printer's prints in one list. -->
 <script lang="ts">
   import InboxIcon from '@lucide/svelte/icons/inbox';
+  import Trash2Icon from '@lucide/svelte/icons/trash-2';
 
   import { PRINTER_STATE_LABEL_KEY, printerStateOf } from '../../domain';
-  import { describeFault, t } from '../../i18n';
+  import { describeFault, type FaultText, t } from '../../i18n';
   import {
+    Button,
     Card,
     CardContent,
     clearFacets,
+    ConfirmDialog,
     EmptyState,
     FaultAlert,
+    Input,
+    Label,
     ListingNoMatch,
     ListingSearch,
     ListingSkeleton,
@@ -57,7 +62,44 @@
     notice,
     columns = [],
     cell,
+    onClear,
   }: JobsScreenProps = $props();
+
+  const uid = $props.id();
+
+  // The clearing dialog: open or not, the day it clears before, and how the
+  // last attempt failed.
+  let clearing = $state(false);
+  let clearBusy = $state(false);
+  let clearBefore = $state('');
+  let clearFault = $state<FaultText | undefined>(undefined);
+
+  /** Today as a date field spells it, in the person's own time zone. */
+  const today = (): string => {
+    const now = new Date();
+    const pad = (value: number): string => String(value).padStart(2, '0');
+
+    return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  };
+
+  // The start of the chosen day in the person's own time zone.
+  const clearInstant = $derived(
+    clearBefore === '' ? undefined : new Date(`${clearBefore}T00:00:00`),
+  );
+
+  const clear = async (): Promise<void> => {
+    if (onClear === undefined || clearInstant === undefined) return;
+    clearBusy = true;
+    clearFault = undefined;
+    try {
+      await onClear(clearInstant);
+      clearing = false;
+    } catch (thrown) {
+      clearFault = describeFault(thrown);
+    } finally {
+      clearBusy = false;
+    }
+  };
 
   // The print whose file the dialog sends again, while the dialog is open.
   let printing = $state<JobRow | undefined>(undefined);
@@ -98,6 +140,10 @@
     { id: 'started', label: t('jobs.started') },
     { id: 'duration', label: t('jobs.duration') },
     { id: 'progress', label: t('jobs.progress') },
+    { id: 'startedBy', label: t('jobs.startedBy') },
+    { id: 'projectType', label: t('jobs.projectType') },
+    { id: 'filamentOwner', label: t('jobs.filamentOwner') },
+    { id: 'weight', label: t('jobs.weight') },
   ];
 
   let query = $state('');
@@ -208,7 +254,23 @@
 {/snippet}
 
 <div class="flex flex-col gap-4">
-  <PageHeader title={t('jobs.title')} />
+  <PageHeader title={t('jobs.title')}>
+    {#snippet actions()}
+      {#if onClear}
+        <Button
+          variant="secondary"
+          onclick={() => {
+            clearBefore = today();
+            clearFault = undefined;
+            clearing = true;
+          }}
+        >
+          <Trash2Icon aria-hidden="true" />
+          {t('jobs.clear.open')}
+        </Button>
+      {/if}
+    {/snippet}
+  </PageHeader>
   {@render notice?.()}
 
   {#if refusal}
@@ -289,6 +351,38 @@
     </Card>
   {/if}
 </div>
+
+{#if onClear}
+  <ConfirmDialog
+    open={clearing}
+    onOpenChange={(next: boolean) => {
+      if (!next && !clearBusy) clearing = false;
+    }}
+    title={t('jobs.clear.title')}
+    description={t('jobs.clear.note')}
+    confirmLabel={t('jobs.clear.confirm')}
+    confirmDisabled={clearBusy || clearInstant === undefined}
+    onConfirm={() => {
+      void clear();
+    }}
+  >
+    <div class="flex flex-col gap-2">
+      <Label for={`${uid}-before`}>{t('jobs.clear.before')}</Label>
+      <Input
+        id={`${uid}-before`}
+        type="date"
+        value={clearBefore}
+        max={today()}
+        oninput={(event: Event & { currentTarget: HTMLInputElement }) => {
+          clearBefore = event.currentTarget.value;
+        }}
+      />
+    </div>
+    {#if clearFault}
+      <FaultAlert fault={clearFault} />
+    {/if}
+  </ConfirmDialog>
+{/if}
 
 {#if onPrint}
   <PrintDialog

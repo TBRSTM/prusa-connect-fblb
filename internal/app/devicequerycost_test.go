@@ -191,6 +191,8 @@ func (quietRecords) PrinterJobByID(context.Context, string) (devicestore.Printer
 
 func (quietRecords) EndPrinterJob(context.Context, string, time.Time, string) error { return nil }
 
+func (quietRecords) DeleteEndedJobs(context.Context, time.Time) (int64, error) { return 0, nil }
+
 func (quietRecords) EndedJobs(
 	context.Context, authz.Subject, devicestore.JobWindow,
 ) ([]devicestore.PrinterJob, error) {

@@ -539,6 +539,10 @@ func (s *server) sendCommand(ctx context.Context, id, verb string) (commandResul
 // arguments are left off the request rather than sent empty, because the
 // capability check reads which arguments were named.
 func (s *server) sendCommandArgs(ctx context.Context, id, verb string, args map[string]any) (commandResult, error) {
+	if verb == startPrintVerb {
+		return s.startPrintArgs(ctx, id, args)
+	}
+
 	request := map[string]any{"verb": verb}
 	if len(args) > 0 {
 		request["args"] = args
@@ -564,6 +568,35 @@ func (s *server) sendCommandArgs(ctx context.Context, id, verb string, args map[
 	}
 
 	return result, nil
+}
+
+// startPrintArgs starts a print through the print route, which the command
+// route refuses the start verb for, and answers the start command's result.
+func (s *server) startPrintArgs(ctx context.Context, id string, args map[string]any) (commandResult, error) {
+	body, err := json.Marshal(map[string]any{
+		"path": args["path"], "project_type": "business", "filament_owner": "business", "filament_g": 12.5,
+	})
+	if err != nil {
+		return commandResult{}, fmt.Errorf("encode the print: %w", err)
+	}
+
+	status, answer, err := s.post(ctx, devicesPath+"/"+id+"/print", body)
+	if err != nil {
+		return commandResult{}, err
+	}
+
+	if status != http.StatusOK {
+		return commandResult{}, fmt.Errorf("POST a print to %s answered %d: %s", id, status, answer)
+	}
+
+	var printed struct {
+		Command commandResult `json:"command"`
+	}
+	if err = json.Unmarshal(answer, &printed); err != nil {
+		return commandResult{}, fmt.Errorf("parse the print result: %w", err)
+	}
+
+	return printed.Command, nil
 }
 
 // recordedCommand is one row of the developer command log, with the fields

@@ -130,3 +130,43 @@ func registerListJobs(api huma.API, fleet DeviceFleet) {
 		return &listJobsOutput{Body: page}, nil
 	})
 }
+
+type clearJobsInput struct {
+	//nolint:lll // the huma tag is one field's whole contract and does not wrap.
+	Before time.Time `query:"before" required:"true" doc:"Delete the prints that ended before this instant, as RFC 3339." example:"2026-09-01T00:00:00Z"`
+}
+
+// ClearedJobs is what clearing the job list deleted.
+type ClearedJobs struct {
+	Deleted int64 `json:"deleted" doc:"How many prints were deleted."`
+}
+
+type clearJobsOutput struct {
+	Body ClearedJobs
+}
+
+func registerClearJobs(api huma.API, cfg Config) {
+	register(api, huma.Operation{
+		OperationID: "clear-jobs",
+		Method:      http.MethodDelete,
+		Path:        jobsPath,
+		Summary:     "Delete the prints that ended before an instant",
+		Description: "Deletes every print across the fleet that ended before `before`, for an " +
+			"organization administrator. A running print is never deleted. The newest print of each " +
+			"device is kept whatever its end, because this server matches the machine's next " +
+			"reading against it.",
+		Tags:   []string{"devices"},
+		Errors: []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden},
+	}, func(ctx context.Context, in *clearJobsInput) (*clearJobsOutput, error) {
+		if err := requireOrgAdmin(ctx, cfg, "the job list"); err != nil {
+			return nil, err
+		}
+
+		deleted, err := cfg.Devices.ClearJobs(ctx, principalFrom(ctx), in.Before)
+		if err != nil {
+			return nil, err
+		}
+
+		return &clearJobsOutput{Body: ClearedJobs{Deleted: deleted}}, nil
+	})
+}

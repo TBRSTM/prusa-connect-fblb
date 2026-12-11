@@ -34,9 +34,24 @@ export interface CommandAction {
 
 export type CommandActions = Record<LifecycleVerb, CommandAction>;
 
+/** The two answers to what a print is for and whose filament it uses. */
+export const PRINT_PURPOSES = ['business', 'personal'] as const;
+
+export type PrintPurpose = (typeof PRINT_PURPOSES)[number];
+
+/** What the person starting a print says about it. The core requires all three. */
+export interface PrintLabel {
+  readonly projectType: PrintPurpose;
+  readonly filamentOwner: PrintPurpose;
+  /** Grams of filament the print takes. */
+  readonly filamentG: number;
+}
+
 /** Which file to print, and where it comes from. */
 export interface PrintRequest {
   readonly deviceId: string;
+  /** What the print is for and whose filament it uses. */
+  readonly label: PrintLabel;
   /**
    * The file on the printer, storage-prefixed and relative, such as
    * `usb/bracket.bgcode`. With a storage it is where the file lands.

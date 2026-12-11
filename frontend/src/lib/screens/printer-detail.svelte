@@ -122,7 +122,11 @@
       principal === undefined ? {} : { principal },
     ),
   );
-  const commands = $derived(new DeviceCommands(client, deviceId));
+  const commands = $derived(
+    new DeviceCommands(client, deviceId, {
+      askPrintLabel: () => ctx.askPrintLabel(),
+    }),
+  );
   // Read by the History tab when it opens.
   const commandLog = $derived(new DeviceCommandLog(client, deviceId));
   const detail = $derived(new DeviceDetail(client, deviceId));
@@ -636,11 +640,17 @@
   // landed, because that transfer fails when the page leaves before the last
   // byte. A name the printer holds asks first. The action then runs once the
   // person's answer sends a stored copy, or once a file sent straight on that
-  // answer has landed.
-  const deliver = (print: number | undefined, action?: DropAction): void => {
+  // answer has landed. A print asks what it is for before anything goes, and
+  // a cancel sends nothing.
+  const deliver = async (
+    print: number | undefined,
+    action?: DropAction,
+  ): Promise<void> => {
     const held = dropped;
     dropped = undefined;
     if (held === undefined || (intake === undefined && !straight)) return;
+    const label = print === undefined ? undefined : await ctx.askPrintLabel();
+    if (print !== undefined && label === undefined) return;
     const id = deviceId;
     const kept = keep && keptStorage !== undefined;
     const placed = held.files.map((file, at) => ({
@@ -662,6 +672,7 @@
             keep: kept ? keptFolder : undefined,
             print: one.print,
             stream: straight,
+            label,
             onRefused: (ended) => {
               landings.notPrinted(one.file.file.name, ended);
             },
@@ -978,7 +989,9 @@
   actions={dropActions}
   preset={dropped?.from}
   keep={dropped?.from === undefined ? undefined : keepChoice}
-  onConfirm={deliver}
+  onConfirm={(print: number | undefined, action?: DropAction) => {
+    void deliver(print, action);
+  }}
   onFlash={flashHere ? deliverFlash : undefined}
   onCancel={() => {
     dropped = undefined;

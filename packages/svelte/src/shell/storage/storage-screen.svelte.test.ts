@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { ANSWERED_LABEL, answerPrintLabel } from '../../test/print-label';
+
 import { type RemoveOutcome, Storage } from '../../data';
 import { StubApiError } from '../../data/stubs';
 import { START_PRINT_VERB } from '../../data/services/print';
@@ -1239,6 +1241,7 @@ describe('StorageScreen', () => {
     await page
       .getByRole('button', { name: 'Print gasket_set_tpu.bgcode' })
       .click();
+    await answerPrintLabel();
     await body()
       .getByRole('button', { name: /^Print( on \d+ printers?)?$/ })
       .click();
@@ -1248,6 +1251,7 @@ describe('StorageScreen', () => {
       .toEqual([
         {
           deviceId: 'one',
+          label: ANSWERED_LABEL,
           path: 'gasket_set_tpu.bgcode',
           source: 'gasket_set_tpu.bgcode',
           storage: 'local',

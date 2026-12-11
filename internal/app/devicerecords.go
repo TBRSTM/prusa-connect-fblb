@@ -259,6 +259,10 @@ type records interface {
 	PrinterJobByID(ctx context.Context, jobID string) (devicestore.PrinterJob, bool, error)
 	EndPrinterJob(ctx context.Context, jobID string, ended time.Time, outcome string) error
 
+	// DeleteEndedJobs removes the prints that ended before an instant, less the
+	// newest print of each device.
+	DeleteEndedJobs(ctx context.Context, before time.Time) (int64, error)
+
 	// EndedJobs is the page a device page scrolls and the page a module reads:
 	// the prints that have ended on one device, or on every device the subject
 	// may observe, newest first, resumed from where the last page stopped. The

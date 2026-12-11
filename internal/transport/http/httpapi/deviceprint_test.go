@@ -31,6 +31,45 @@ func fleetThatPrints() *fakeFleet {
 	return fleet
 }
 
+// labelled is the two members the route requires of every print.
+const labelled = `"project_type":"business","filament_owner":"personal","filament_g":12.5`
+
+func TestAPrintWithoutItsLabelsIsRefused(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{name: "neither", body: `{"path":"usb/part.bgcode"}`},
+		{name: "no filament owner", body: `{"path":"usb/part.bgcode","project_type":"business"}`},
+		{name: "no weight", body: `{"path":"usb/part.bgcode","project_type":"business","filament_owner":"business"}`},
+		{
+			name: "a weight of zero",
+			body: `{"path":"usb/part.bgcode","project_type":"business","filament_owner":"business","filament_g":0}`,
+		},
+		{name: "no project type", body: `{"path":"usb/part.bgcode","filament_owner":"business","filament_g":12.5}`},
+		{
+			name: "a word outside the set",
+			body: `{"path":"usb/part.bgcode","project_type":"school","filament_owner":"business","filament_g":12.5}`,
+		},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fleet := fleetThatPrints()
+
+			rec := call(t, serverWithFleet(t, fleet).Handler(),
+				http.MethodPost, "/api/v1/devices/pdeadbeef/print", tt.body)
+
+			require.Equal(t, http.StatusUnprocessableEntity, rec.Code, rec.Body.String())
+			require.Empty(t, fleet.received)
+		})
+	}
+}
+
 func TestPrintingFromAStorageTransfersTheFileAndThenStartsIt(t *testing.T) {
 	t.Parallel()
 
@@ -38,7 +77,7 @@ func TestPrintingFromAStorageTransfersTheFileAndThenStartsIt(t *testing.T) {
 
 	rec := call(t, serverWithFleet(t, fleet).Handler(),
 		http.MethodPost, "/api/v1/devices/pdeadbeef/print",
-		`{"storage":"local","source":"models/part.bgcode","path":"usb/part.bgcode"}`)
+		`{"storage":"local","source":"models/part.bgcode","path":"usb/part.bgcode",`+labelled+`}`)
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
@@ -69,7 +108,7 @@ func TestPrintingAFileTheMachineHoldsSendsNoTransfer(t *testing.T) {
 	fleet := fleetThatPrints()
 
 	rec := call(t, serverWithFleet(t, fleet).Handler(),
-		http.MethodPost, "/api/v1/devices/pdeadbeef/print", `{"path":"usb/part.bgcode"}`)
+		http.MethodPost, "/api/v1/devices/pdeadbeef/print", `{"path":"usb/part.bgcode",`+labelled+`}`)
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
@@ -93,7 +132,7 @@ func TestAPrinterRefusingTheStartStillReportsTheTransfer(t *testing.T) {
 
 	rec := call(t, serverWithFleet(t, fleet).Handler(),
 		http.MethodPost, "/api/v1/devices/pdeadbeef/print",
-		`{"storage":"local","source":"models/part.bgcode","path":"usb/part.bgcode"}`)
+		`{"storage":"local","source":"models/part.bgcode","path":"usb/part.bgcode",`+labelled+`}`)
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
@@ -114,9 +153,12 @@ func TestHalfASourceIsRefusedBeforeAnythingIsSent(t *testing.T) {
 		name string
 		body string
 	}{
-		{name: "a storage with no source", body: `{"storage":"local","path":"usb/part.bgcode"}`},
-		{name: "a source with no storage", body: `{"source":"models/part.bgcode","path":"usb/part.bgcode"}`},
-		{name: "no path at all", body: `{"storage":"local","source":"models/part.bgcode","path":" "}`},
+		{name: "a storage with no source", body: `{"storage":"local","path":"usb/part.bgcode",` + labelled + `}`},
+		{
+			name: "a source with no storage",
+			body: `{"source":"models/part.bgcode","path":"usb/part.bgcode",` + labelled + `}`,
+		},
+		{name: "no path at all", body: `{"storage":"local","source":"models/part.bgcode","path":" ",` + labelled + `}`},
 	}
 
 	for _, tt := range cases {
@@ -162,6 +204,20 @@ func TestAPathAPrinterWouldShortenIsRefused(t *testing.T) {
 	require.NoError(t, ValidatePrint(DevicePrint{Path: "usb/part.gcode."}))
 }
 
+// The command route does not start a print, so a print cannot skip its labels.
+func TestTheCommandRouteRefusesTheStartVerb(t *testing.T) {
+	t.Parallel()
+
+	fleet := fleetThatPrints()
+
+	rec := call(t, serverWithFleet(t, fleet).Handler(),
+		http.MethodPost, "/api/v1/devices/pdeadbeef/commands",
+		`{"verb":"core.command.start_print","args":{"path":"usb/part.bgcode"}}`)
+
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, rec.Body.String())
+	require.Empty(t, fleet.received)
+}
+
 // A printer this server has never been dialled by is refused on the transfer,
 // so no command is sent after it.
 func TestPrintingAtAnUnknownDeviceSendsNoCommand(t *testing.T) {
@@ -171,7 +227,7 @@ func TestPrintingAtAnUnknownDeviceSendsNoCommand(t *testing.T) {
 
 	rec := call(t, serverWithFleet(t, fleet).Handler(),
 		http.MethodPost, "/api/v1/devices/pnothing/print",
-		`{"storage":"local","source":"models/part.bgcode","path":"usb/part.bgcode"}`)
+		`{"storage":"local","source":"models/part.bgcode","path":"usb/part.bgcode",`+labelled+`}`)
 
 	require.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
 	require.Empty(t, fleet.received)

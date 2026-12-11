@@ -4,8 +4,10 @@
 // listing has the server count its own. The listing kit is to grow the
 // reader's sort and search for everybody; until it has, both
 // live here.
-import { printStateOf } from '../../domain';
+import { printStateOf, type PrintPurpose } from '../../domain';
+import { formatUnit, t } from '../../i18n';
 import type { ProgressTone } from '../../primitives';
+import { PURPOSE_KEY } from '../print-picker/presentation';
 import { printerHref } from '../printers/presentation';
 import type {
   JobFacetSelection,
@@ -42,6 +44,27 @@ const spanOf = (record: JobRecord): number | undefined => {
 export const jobHref = (id: string): string =>
   `/jobs/${encodeURIComponent(id)}`;
 
+/**
+ * The name a person reads for a principal such as `user:ada`: the part after
+ * the kind.
+ */
+export const personOf = (principal: string | undefined): string | undefined => {
+  if (principal === undefined || principal === '') return undefined;
+  const at = principal.indexOf(':');
+
+  return at < 0 ? principal : principal.slice(at + 1);
+};
+
+/** A purpose as a person reads it, and nothing when it is not known. */
+export const purposeOf = (purpose: PrintPurpose | undefined): string =>
+  purpose === undefined ? '' : t(PURPOSE_KEY[purpose]);
+
+/** Grams of filament as a person reads them, and nothing when not known. */
+export const weightOf = (grams: number | undefined): string =>
+  grams === undefined
+    ? ''
+    : formatUnit(grams, 'g', { maximumFractionDigits: 1 });
+
 const rowOf = (printer: JobsPrinter, record: JobRecord): JobRow => ({
   id: record.id,
   fileName: record.display_name,
@@ -60,6 +83,10 @@ const rowOf = (printer: JobsPrinter, record: JobRecord): JobRow => ({
   running: record.ended === undefined,
   detailHref: jobHref(record.id),
   printerHref: printerHref(printer.id),
+  startedBy: record.started_by_name ?? personOf(record.started_by),
+  projectType: record.project_type,
+  filamentOwner: record.filament_owner,
+  filamentG: record.filament_g,
 });
 
 /** Every print this instance could read, flattened across the printers. */

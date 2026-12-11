@@ -26,7 +26,7 @@
   } from '../../primitives';
   import { stateBadgeVariant } from '../printers/presentation';
   import JobsRowActions from './jobs-row-actions.svelte';
-  import { progressTone } from './presentation';
+  import { progressTone, purposeOf, weightOf } from './presentation';
   import type {
     JobColumn,
     JobFieldId,
@@ -108,6 +108,26 @@
             'progress',
             '@max-lg/jobs-table:hidden @xl/jobs-table:w-1/12',
           )}{/if}
+        {#if shows('startedBy')}
+          <TableHead class="whitespace-nowrap @max-lg/jobs-table:hidden"
+            >{t('jobs.startedBy')}</TableHead
+          >
+        {/if}
+        {#if shows('projectType')}
+          <TableHead class="whitespace-nowrap @max-lg/jobs-table:hidden"
+            >{t('jobs.projectType')}</TableHead
+          >
+        {/if}
+        {#if shows('filamentOwner')}
+          <TableHead class="whitespace-nowrap @max-lg/jobs-table:hidden"
+            >{t('jobs.filamentOwner')}</TableHead
+          >
+        {/if}
+        {#if shows('weight')}
+          <TableHead class="whitespace-nowrap @max-lg/jobs-table:hidden"
+            >{t('jobs.weight')}</TableHead
+          >
+        {/if}
         <!-- A module's columns, headed with the title its manifest names. Like
              Started, Duration and Progress they fold away in a narrow table,
              and the rows view still shows their values. -->
@@ -199,6 +219,28 @@
                   {formatUnit(row.progress, '%')}
                 </span>
               </div>
+            </TableCell>
+          {/if}
+          {#if shows('startedBy')}
+            <TableCell class="whitespace-nowrap @max-lg/jobs-table:hidden">
+              {row.startedBy ?? ''}
+            </TableCell>
+          {/if}
+          {#if shows('projectType')}
+            <TableCell class="whitespace-nowrap @max-lg/jobs-table:hidden">
+              {purposeOf(row.projectType)}
+            </TableCell>
+          {/if}
+          {#if shows('filamentOwner')}
+            <TableCell class="whitespace-nowrap @max-lg/jobs-table:hidden">
+              {purposeOf(row.filamentOwner)}
+            </TableCell>
+          {/if}
+          {#if shows('weight')}
+            <TableCell
+              class="whitespace-nowrap tabular-nums @max-lg/jobs-table:hidden"
+            >
+              {weightOf(row.filamentG)}
             </TableCell>
           {/if}
           {#each columns as column (column.id)}

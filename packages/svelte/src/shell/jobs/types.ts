@@ -5,6 +5,7 @@ import type {
   Device,
   PrintAction,
   PrinterState,
+  PrintPurpose,
   StateTransition,
 } from '../../domain';
 import type { ListingStore } from '../../primitives';
@@ -17,7 +18,11 @@ export type JobFieldId =
   | 'state'
   | 'started'
   | 'duration'
-  | 'progress';
+  | 'progress'
+  | 'startedBy'
+  | 'projectType'
+  | 'filamentOwner'
+  | 'weight';
 
 /** One print, as the core answers it. */
 export interface JobRecord {
@@ -38,6 +43,16 @@ export interface JobRecord {
   ended?: string;
   /** The reported outcome of an ended print. */
   outcome?: components['schemas']['DeviceJob']['outcome'];
+  /** Who started the print, such as `user:ada`. Absent without view_audit. */
+  started_by?: string;
+  /** The username behind `started_by`, when the server holds that account. */
+  started_by_name?: string;
+  /** What the print is for, as the person who started it said. */
+  project_type?: PrintPurpose;
+  /** Whose filament the print uses, as the person who started it said. */
+  filament_owner?: PrintPurpose;
+  /** The grams of filament the file says the print takes. */
+  filament_g?: number;
 }
 
 /** One printer and what it has printed. */
@@ -77,6 +92,12 @@ export interface JobRow {
   running: boolean;
   detailHref: string;
   printerHref: string;
+  /** The person who started the print, by name. Absent when not known. */
+  startedBy: string | undefined;
+  projectType: PrintPurpose | undefined;
+  filamentOwner: PrintPurpose | undefined;
+  /** Grams of filament the file says the print takes. Absent when not known. */
+  filamentG: number | undefined;
 }
 
 /** The columns a reader may order the list by. */
@@ -124,4 +145,9 @@ export interface JobsScreenProps {
   columns?: readonly JobColumn[] | undefined;
   /** One module column's value for one print: the job-column slot's outlet. */
   cell?: Snippet<[columnId: string, jobId: string]> | undefined;
+  /**
+   * Deletes the prints that ended before an instant. Only an organization
+   * administrator is given it, and without it the page offers no clearing.
+   */
+  onClear?: ((before: Date) => Promise<void>) | undefined;
 }

@@ -1,4 +1,7 @@
 // What a person sent to one printer and what it answered.
+import type { PrusaConnect } from '@prusa/connect';
+
+import type { PrintLabel } from '../domain/actions';
 import { type DataFault, faultOf, NETWORK_FAULT, UNKNOWN_FAULT } from './fault';
 import {
   type CommandLogClient,
@@ -20,12 +23,14 @@ import {
   sendGcode,
 } from './services/gcode';
 import type { GcodePreset } from './services/gcode';
+import { START_PRINT_VERB } from './services/print';
 import { systemTimers, type Timers } from './timers';
 
 /** What the command log needs of the SDK, and no more. */
 export type DeviceCommandsClient = CommandClient &
   GcodeClient &
-  Pick<CommandLogClient, 'getCommand'>;
+  Pick<CommandLogClient, 'getCommand'> &
+  Partial<Pick<PrusaConnect, 'printDeviceFile'>>;
 
 /** One line of the log: what was sent, and what came back. */
 export interface CommandEntry {
@@ -83,6 +88,12 @@ export interface DeviceCommandsOptions {
   readonly limit?: number;
   /** The clock the store waits on between reads of an open command. */
   readonly timers?: Timers;
+  /**
+   * Asks the person what a print is for, and answers undefined when they
+   * cancel. With it, the start verb goes through the print route, which
+   * requires the answer; the command route refuses that verb.
+   */
+  readonly askPrintLabel?: () => Promise<PrintLabel | undefined>;
 }
 
 const DEFAULT_LIMIT = 100;
@@ -144,6 +155,7 @@ export class DeviceCommands {
   readonly #deviceId: string;
   readonly #limit: number;
   readonly #timers: Timers;
+  readonly #askPrintLabel: (() => Promise<PrintLabel | undefined>) | undefined;
   #watching: AbortController | undefined;
 
   #log = $state.raw<readonly CommandEntry[]>([]);
@@ -165,6 +177,7 @@ export class DeviceCommands {
     this.#deviceId = deviceId;
     this.#limit = options.limit ?? DEFAULT_LIMIT;
     this.#timers = options.timers ?? systemTimers;
+    this.#askPrintLabel = options.askPrintLabel;
   }
 
   /** The printer this store is about. Read-only by design. */
@@ -256,6 +269,16 @@ export class DeviceCommands {
   ): Promise<SendOutcome> {
     if (this.#sending) return { kind: 'unsent' };
 
+    // Asked before the store is busy, so a person who cancels leaves nothing
+    // pending.
+    let label: PrintLabel | undefined;
+    if (verb === START_PRINT_VERB && this.#askPrintLabel !== undefined) {
+      label = await this.#askPrintLabel();
+      // Another verb may have been sent while the person was answering.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      if (label === undefined || this.#sending) return { kind: 'unsent' };
+    }
+
     const quiet = options.quiet === true;
     this.#release();
     this.#sending = true;
@@ -263,12 +286,10 @@ export class DeviceCommands {
     this.#error = undefined;
     const started = performance.now();
     try {
-      const result = await sendCommand(
-        this.#client,
-        this.#deviceId,
-        verb,
-        args,
-      );
+      const result =
+        label === undefined
+          ? await sendCommand(this.#client, this.#deviceId, verb, args)
+          : await this.#startPrint(args?.path ?? '', label);
       const open =
         result.duplicate === true ? textOf(result.command_id) : undefined;
       const record = open === undefined ? undefined : await this.#settle(open);
@@ -321,6 +342,25 @@ export class DeviceCommands {
       this.#sending = false;
       if (this.#held === undefined) this.#pending = undefined;
     }
+  }
+
+  // Starts a file the printer holds through the print route, and answers the
+  // start command's result, which has the shape of any command's.
+  async #startPrint(path: string, label: PrintLabel): Promise<CommandResult> {
+    const answer = await this.#client.printDeviceFile?.({
+      path: { device_id: this.#deviceId },
+      body: {
+        path,
+        project_type: label.projectType,
+        filament_owner: label.filamentOwner,
+        filament_g: label.filamentG,
+      },
+    });
+    if (answer === undefined) {
+      throw new Error('this client cannot start a print');
+    }
+
+    return answer.command;
   }
 
   #hold(): void {

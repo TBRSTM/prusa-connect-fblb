@@ -90,8 +90,7 @@ func TestAPrintIsRecordedFromStartToStop(t *testing.T) {
 
 	printable := firstPrintable(t, server, listed.ID, benchStorage, 0)
 
-	sendPrintVerb(t, server, listed.ID, fmt.Sprintf(`{"verb":%q,"args":{"path":%q}}`,
-		startPrintVerb, printable))
+	startPrintAt(t, server, listed.ID, printable)
 
 	var running jobsView
 
@@ -188,6 +187,23 @@ func sendPrintVerb(t *testing.T, s *server, printer, body string) {
 	}
 }
 
+// startPrintAt starts the file the printer holds at path through the print
+// route and fails unless the machine took the start.
+func startPrintAt(t *testing.T, s *server, printer, path string) {
+	t.Helper()
+
+	sent := s.do(t, http.MethodPost, "/api/v1/devices/"+printer+"/print", fmt.Sprintf(
+		`{"path":%q,"project_type":"business","filament_owner":"business","filament_g":12.5}`, path), nil)
+	if sent.status != http.StatusOK {
+		t.Fatalf("printing %s answered %d: %s", path, sent.status, sent.body)
+	}
+
+	command, _ := sent.decode(t)["command"].(map[string]any)
+	if command["ok"] != true {
+		t.Fatalf("the printer refused to start %s: %s", path, sent.body)
+	}
+}
+
 // jobFramesToTheEnd is how many telemetry frames the print that runs to its own
 // end takes. The printing cadence is one frame a second, so this is the length
 // of the print in seconds, and it is short enough to sit inside settleBudget
@@ -212,8 +228,7 @@ func TestAPrintThatRunsToItsEndIsRecordedAsFinished(t *testing.T) {
 
 	printable := firstPrintable(t, server, listed.ID, benchStorage, 0)
 
-	sendPrintVerb(t, server, listed.ID, fmt.Sprintf(`{"verb":%q,"args":{"path":%q}}`,
-		startPrintVerb, printable))
+	startPrintAt(t, server, listed.ID, printable)
 
 	var finished jobsView
 

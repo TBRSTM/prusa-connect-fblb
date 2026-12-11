@@ -374,6 +374,22 @@ func sendVerb(t *testing.T, running *process, id, body string) {
 	require.Truef(t, result.OK, "the printer refused the command: %s", result.MachineReason)
 }
 
+// startPrintOf starts a print of a file the printer holds through the print
+// route, labelled as a business print on personal filament, and requires the
+// printer to have carried it out.
+func startPrintOf(t *testing.T, running *process, id, path string) {
+	t.Helper()
+
+	sent := running.call(t, http.MethodPost, "/api/v1/devices/"+id+"/print",
+		`{"path":"`+path+`","project_type":"business","filament_owner":"personal","filament_g":12.5}`)
+	require.Equal(t, http.StatusOK, sent.status, sent.body)
+
+	var result httpapi.DevicePrintResult
+
+	require.NoError(t, json.Unmarshal([]byte(sent.body), &result))
+	require.Truef(t, result.Command.OK, "the printer refused the print: %s", result.Command.MachineReason)
+}
+
 // awaitJob waits for the jobs route to answer something the case is about. The
 // record flush is on a two second timer, so every step here is a wait and never
 // a read straight after the command.
@@ -515,8 +531,7 @@ func printLifecycleCase(t *testing.T, e jobEngine) {
 	require.Nil(t, deviceJobs(t, first, id).Current)
 	require.Nil(t, deviceJobs(t, first, id).Last)
 
-	sendVerb(t, first, id,
-		`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+	startPrintOf(t, first, id, "usb/tangle.bgcode")
 
 	running := awaitJob(t, first, id, "a print running", func(found httpapi.DeviceJobs) bool {
 		return found.Current != nil && found.Current.State == "PRINTING"
@@ -528,6 +543,11 @@ func printLifecycleCase(t *testing.T, e jobEngine) {
 		"the file the machine is printing did not reach the row, so JOB_INFO was not read")
 	require.Equal(t, "tangle.bgcode", running.Current.DisplayName,
 		"the print reached the row with nothing to show it as")
+	require.Equal(t, "business", running.Current.ProjectType, "the project type the print was started with is lost")
+	require.Equal(t, "personal", running.Current.FilamentOwner, "the filament owner the print was started with is lost")
+	require.NotEmpty(t, running.Current.StartedBy, "who started the print is not on the row")
+	require.NotNil(t, running.Current.FilamentG, "the weight the print was started with is lost")
+	require.InDelta(t, 12.5, *running.Current.FilamentG, 0.0001)
 	require.Nil(t, running.Current.Ended, "a print that is running carries an end")
 	require.False(t, running.Current.Started.IsZero())
 	require.Nil(t, running.Last, "the first print on a machine is reported as a previous one")
@@ -638,8 +658,7 @@ func TestAPrintThatStoppedKeepsItsWordWhenTheMachineIdlesInsideOneFlush(t *testi
 
 	id := fleet[0].ID
 
-	sendVerb(t, running, id,
-		`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+	startPrintOf(t, running, id, "usb/tangle.bgcode")
 
 	awaitJob(t, running, id, "a print running", func(found httpapi.DeviceJobs) bool {
 		return found.Current != nil && found.Current.State == "PRINTING"
@@ -687,8 +706,7 @@ func TestAnObjectCancelledThroughTheAPIIsSkippedOnThePrint(t *testing.T) {
 
 	id := fleet[0].ID
 
-	sendVerb(t, running, id,
-		`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+	startPrintOf(t, running, id, "usb/tangle.bgcode")
 	awaitJob(t, running, id, "both objects reported", func(found httpapi.DeviceJobs) bool {
 		return found.Current != nil && len(found.Current.Objects) == 2
 	})

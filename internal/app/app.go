@@ -502,6 +502,8 @@ func serveOver(
 		return err
 	}
 
+	fleet.personName = accountUsername(who.accounts)
+
 	// The credential table is swept while the server runs, and the sweep is
 	// waited for on the way out, before the database closes.
 	defer startCredentialSweep(ctx, who.expired, logger)()

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/prusa3d/prusa-connect/internal/transport/http/httpfault"
 )
 
 // The device paths. A device is addressed by the id the device plane minted for
@@ -194,6 +196,11 @@ type DeviceFleet interface {
 	// resolved inside the query, so a device the caller reaches nothing on adds
 	// no row and a named one answers an empty page.
 	ListJobs(ctx context.Context, principal string, query JobQuery) (JobPage, error)
+
+	// ClearJobs deletes the prints that ended before an instant and reports how
+	// many it deleted. The newest print of each device is kept. The caller is
+	// an organization administrator; the route checks it.
+	ClearJobs(ctx context.Context, principal string, before time.Time) (int64, error)
 
 	// Print relays a file from one of this deployment's storages onto a printer
 	// and starts it, and prints a file the printer already holds when the
@@ -1137,10 +1144,19 @@ func registerSendCommand(api huma.API, fleet DeviceFleet) {
 		Description: "Validates the command against the capability set this server resolved for the " +
 			"device and, only if it passes, sends it. A verb the device does not have and an argument " +
 			"the verb does not accept are both refused here, so the driver is never reached with " +
-			"something nothing checked. It takes operate on the device.",
+			"something nothing checked. core.command.start_print is refused here: a print is started " +
+			"through print-device-file, which takes what the print is for. It takes operate on the device.",
 		Tags:   []string{"devices"},
 		Errors: commandErrors,
 	}, func(ctx context.Context, in *sendCommandInput) (*sendCommandOutput, error) {
+		if in.Body.Verb == StartPrintVerb {
+			return nil, httpfault.RequestInvalid(
+				"body.verb",
+				"a verb other than "+StartPrintVerb,
+				"start a print through POST "+devicePrintPath+", which takes project_type, filament_owner and filament_g",
+			)
+		}
+
 		result, err := fleet.Command(ctx, principalFrom(ctx), in.DeviceID, in.Body)
 		if err != nil {
 			return nil, err

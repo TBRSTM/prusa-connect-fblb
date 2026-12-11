@@ -113,6 +113,13 @@ export const appContext = (
     sends: new Sends(storage, transfers, running),
     preferences: new Preferences(),
     print: (request) => startPrint(client, request),
+    askPrintLabel: () =>
+      Promise.resolve({
+        projectType: 'business',
+        filamentOwner: 'personal',
+        filamentG: 12.5,
+      }),
+    administers: undefined,
     params: {},
     path: '/',
     search: '',

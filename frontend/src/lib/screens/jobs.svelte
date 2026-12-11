@@ -98,6 +98,9 @@
   devices={fleet.devices}
   {transitions}
   onPrint={ctx.print}
+  onClear={ctx.administers === true
+    ? (before: Date) => jobs.clear(before)
+    : undefined}
   onPrinted={(printers: readonly string[]) => {
     ctx.go(printedHref(printers));
   }}

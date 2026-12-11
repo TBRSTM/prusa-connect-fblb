@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { ANSWERED_LABEL, answerPrintLabel } from '../../test/print-label';
+
 import { START_PRINT_VERB } from '../../data/services/print';
 import {
   type Device,
@@ -102,6 +104,40 @@ describe('JobsScreen', () => {
     await expect
       .element(page.getByText(/Page 1 of 3 . showing 5 of 12/))
       .toBeVisible();
+  });
+
+  // Who started a print and what they said about it are on its row, and a
+  // print nobody labelled leaves those cells empty.
+  it('shows who started a print, what it was for and its weight', async () => {
+    await render(JobsScreen, { props: { jobs: jobsRead(), store } });
+
+    for (const name of ['User', 'Project type', 'Filament used', 'Weight']) {
+      await expect.element(header(name)).toBeVisible();
+    }
+    for (const value of ['ada', 'Business', '48.3 g']) {
+      await expect
+        .element(page.getByRole('cell', { name: value, exact: true }))
+        .toBeVisible();
+    }
+  });
+
+  it('offers clearing the list only to whoever may do it', async () => {
+    const { unmount } = await render(JobsScreen, {
+      props: { jobs: jobsRead(), store },
+    });
+    expect(
+      page.getByRole('button', { name: 'Clear the list' }).elements(),
+    ).toHaveLength(0);
+    await unmount();
+
+    const onClear = vi.fn(() => Promise.resolve());
+    await render(JobsScreen, { props: { jobs: jobsRead(), store, onClear } });
+    await page.getByRole('button', { name: 'Clear the list' }).click();
+    await page.getByRole('button', { name: 'Delete prints' }).click();
+
+    await expect.poll(() => onClear.mock.calls.length).toBe(1);
+    const before = (onClear.mock.calls[0] as unknown as [Date])[0];
+    expect(before.getHours()).toBe(0);
   });
 
   it('opens on the newest print and reorders on a header', async () => {
@@ -315,6 +351,7 @@ describe('JobsScreen', () => {
         dialog.getByRole('checkbox', { name: /MK4S, print farm rack 3/ }),
       )
       .toBeChecked();
+    await answerPrintLabel();
     await dialog.getByRole('button', { name: PRINT }).click();
 
     // The printer already holds the file, so nothing names a storage. The
@@ -323,6 +360,7 @@ describe('JobsScreen', () => {
     expect(sent).toStrictEqual([
       {
         deviceId: 'prn-rack-3',
+        label: ANSWERED_LABEL,
         path: '/usb/Bracket_Left_Reinforced_v4_FINAL.gcode',
         size: 1_000_041,
       },
@@ -365,6 +403,7 @@ describe('JobsScreen', () => {
 
     await menu('Bracket_Left_Reinforced_v4_FINAL.gcode');
     await page.getByRole('menuitem', { name: 'Print again' }).click();
+    await answerPrintLabel();
     await page.getByRole('dialog').getByRole('button', { name: PRINT }).click();
 
     await expect

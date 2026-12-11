@@ -73,6 +73,13 @@ type DeviceJob struct {
 
 	ObjectCount *int        `json:"object_count,omitempty" doc:"How many objects of the print the machine reported that can be cancelled one by one, as of the last reading this row holds. It is absent when the machine said nothing about them, and 0 for a print that has none. A finished print keeps the count it ended with."`
 	Objects     []JobObject `json:"objects,omitempty"      doc:"The objects of the print that can be cancelled one by one, ordered by id, as of the last reading this row holds. A finished print keeps the objects it ended with, which says which of them were cancelled. It holds at most 256. When the machine reported more, every cancelled object is kept before the others, so an object missing from the list was not cancelled unless more than 256 were." maxItems:"256"`
+
+	StartedBy string `json:"started_by,omitempty" doc:"The principal who started the print through this server, such as user:ada. Present only for a caller holding view_audit on the printer, because who asked is audit. Absent for a print started at the machine or by a module."`
+	//nolint:lll // the huma tag is one field's whole contract and does not wrap.
+	StartedByName string   `json:"started_by_name,omitempty" doc:"The username of the account behind started_by, present with started_by when this server holds that account."`
+	ProjectType   string   `json:"project_type,omitempty"    doc:"What the print is for, as the person who started it said. Absent for a print started at the machine or by a module."                                                                    enum:"business,personal"`
+	FilamentOwner string   `json:"filament_owner,omitempty"  doc:"Whose filament the print uses, as the person who started it said. Absent for a print started at the machine or by a module."                                                            enum:"business,personal"`
+	FilamentG     *float64 `json:"filament_g,omitempty"      doc:"The weight of filament the file says the print takes, in grams, read from the slicer's metadata when the print was started from a storage of this server. Absent when it is not known."`
 }
 
 // DeviceJobs is what one device is printing and what it printed before that.

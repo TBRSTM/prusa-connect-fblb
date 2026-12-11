@@ -2,8 +2,11 @@
 export {
   type CommandAction,
   type CommandActions,
+  PRINT_PURPOSES,
   type PrintAction,
+  type PrintLabel,
   type PrintOutcome,
+  type PrintPurpose,
   type PrintRequest,
 } from './actions';
 export { getCommandActions, setCommandActions } from './actions-context';

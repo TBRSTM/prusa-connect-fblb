@@ -7,10 +7,34 @@ import {
   STATE_PATH,
   textAt,
   type Device,
+  type PrintLabel,
+  type PrintPurpose,
   type PrinterState,
   type StateTransition,
 } from '../../domain';
-import type { PrintTarget } from './types';
+import type { PrintLabelDraft, PrintTarget } from './types';
+
+/** The catalogue key each purpose is shown under. */
+export const PURPOSE_KEY: Readonly<Record<PrintPurpose, string>> = {
+  business: 'printLabel.purpose.business',
+  personal: 'printLabel.purpose.personal',
+};
+
+/** All three answers, or undefined while one is missing or the weight is not a weight. */
+export const printLabelOf = (draft: PrintLabelDraft): PrintLabel | undefined =>
+  draft.projectType === undefined ||
+  draft.filamentOwner === undefined ||
+  draft.filamentG === undefined ||
+  !(draft.filamentG > 0 && draft.filamentG <= MAX_FILAMENT_G)
+    ? undefined
+    : {
+        projectType: draft.projectType,
+        filamentOwner: draft.filamentOwner,
+        filamentG: draft.filamentG,
+      };
+
+/** The heaviest print the core takes, in grams. */
+export const MAX_FILAMENT_G = 100_000;
 
 /**
  * The states a printer starts a print from when its device kind declares no

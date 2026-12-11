@@ -579,13 +579,21 @@ func TestAPrintStartsOnTheFileThatWasTransferred(t *testing.T) {
 		t.Fatalf("the print has nothing to run on: %+v", landed)
 	}
 
-	started := server.do(t, http.MethodPost, "/api/v1/devices/"+listed.ID+"/commands",
-		fmt.Sprintf(`{"verb":%q,"args":{"path":%q}}`, startPrintVerb, destination), nil)
+	started := server.do(
+		t,
+		http.MethodPost,
+		"/api/v1/devices/"+listed.ID+"/print",
+		fmt.Sprintf(
+			`{"path":%q,"project_type":"business","filament_owner":"business","filament_g":12.5}`,
+			destination,
+		),
+		nil,
+	)
 	if started.status != http.StatusOK {
 		t.Fatalf("starting a print on the transferred file answered %d: %s", started.status, started.body)
 	}
 
-	if started.decode(t)["ok"] != true {
+	if command, _ := started.decode(t)["command"].(map[string]any); command["ok"] != true {
 		t.Fatalf("the printer refused to print the file it was just sent: %s", started.body)
 	}
 

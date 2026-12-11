@@ -381,13 +381,16 @@ The listing is answered from the machine, one directory per request. Take the
 ### Step 3, start a print
 
 ```powershell
-curl.exe -s -X POST http://127.0.0.1:8080/api/v1/devices/$id/commands `
+curl.exe -s -X POST http://127.0.0.1:8080/api/v1/devices/$id/print `
     -H "Content-Type: application/json" `
-    -d '{\"verb\":\"core.command.start_print\",\"args\":{\"path\":\"usb/tangle.bgcode\"}}'
+    -d '{\"path\":\"usb/tangle.bgcode\",\"project_type\":\"business\",\"filament_owner\":\"business\",\"filament_g\":12.5}'
 ```
 
 `path` is the storage-prefixed spelling the listing returned, with no leading
 slash. The driver rewrites it to the firmware's own absolute form.
+`project_type` and `filament_owner` are each `business` or `personal`.
+`filament_g` is the weight of filament in grams. The print route needs all
+three. The commands route refuses `core.command.start_print`.
 
 ### Step 4, cancel the print
 
