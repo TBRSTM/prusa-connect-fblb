@@ -27,6 +27,7 @@ interface Sample {
   /** How long it ran. `null` for a print still on the bed. */
   ranMinutes: number | null;
   progress: number;
+  label?: Pick<JobRecord, 'started_by'>;
 }
 
 const recordOf = (sample: Sample): JobRecord => {
@@ -46,6 +47,7 @@ const recordOf = (sample: Sample): JobRecord => {
       : {
           ended: new Date(started + sample.ranMinutes * MINUTE).toISOString(),
         }),
+    ...sample.label,
   };
 };
 
@@ -64,6 +66,9 @@ const SAMPLES: readonly Sample[] = [
     startedHoursAgo: 3,
     ranMinutes: 128,
     progress: 100,
+    label: {
+      started_by: 'user:ada',
+    },
   },
   {
     printer: 'prn-rack-3',
@@ -73,6 +78,9 @@ const SAMPLES: readonly Sample[] = [
     startedHoursAgo: 1,
     ranMinutes: null,
     progress: 42,
+    label: {
+      started_by: 'user:jonas',
+    },
   },
   {
     printer: 'prn-core',

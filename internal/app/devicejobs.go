@@ -501,15 +501,51 @@ func (d *devices) writeJobs(ctx context.Context, changed []changedRecord) {
 	// Asked before the write, because an upsert leaves a row it created and a
 	// row it restated reading the same afterwards.
 	owed := d.jobEventsOwed(ctx, rows, facts)
+	claimed := d.claimPrintLabels(rows, owed)
 
 	if err := d.records.SaveDeviceJobs(ctx, rows...); err != nil {
 		d.log.ErrorContext(ctx, "the prints in progress could not be written to the record store",
 			"devices", len(rows), "error", err.Error())
 
+		// The labels wait for the next flush, which writes the same rows again.
+		for device, label := range claimed {
+			d.printLabels.note(device, label)
+		}
+
 		return
 	}
 
 	d.publishJobEvents(ctx, owed)
+}
+
+// claimPrintLabels writes onto each row that opens a print the label held for
+// its device, and returns what it claimed. owed holds one entry per row, in
+// the same order. A row that does not open a print keeps the label the store
+// holds, because the upsert writes a label once.
+func (d *devices) claimPrintLabels(
+	rows []devicestore.PrinterJob, owed []jobFrames,
+) map[string]printLabel {
+	var claimed map[string]printLabel
+
+	for index := range rows {
+		if !owed[index].started {
+			continue
+		}
+
+		label, held := d.printLabels.take(rows[index].DeviceID)
+		if !held {
+			continue
+		}
+
+		if claimed == nil {
+			claimed = map[string]printLabel{}
+		}
+
+		claimed[rows[index].DeviceID] = label
+		rows[index].StartedBy = label.startedBy
+	}
+
+	return claimed
 }
 
 // Jobs answers what one device is printing and what it printed before that.
@@ -535,8 +571,10 @@ func (d *devices) Jobs(ctx context.Context, principal string, id string) (httpap
 
 	var out httpapi.DeviceJobs
 
+	names := map[string]string{}
+
 	for _, job := range stored {
-		rendered := jobRender(job)
+		rendered := d.namedJobRender(ctx, job, names)
 
 		if job.Running() {
 			if out.Current == nil {
@@ -578,7 +616,7 @@ func (d *devices) Job(ctx context.Context, principal string, jobID string) (http
 		return httpapi.DeviceJob{}, err
 	}
 
-	return jobRender(stored), nil
+	return d.namedJobRender(ctx, stored, map[string]string{}), nil
 }
 
 // jobNotFound is the one refusal of a read by print id.
@@ -613,6 +651,29 @@ func jobRender(job devicestore.PrinterJob) httpapi.DeviceJob {
 	}
 
 	out.ObjectCount, out.Objects = renderJobObjects(job.Objects)
+
+	return out
+}
+
+// namedJobRender is jobRender with who started the print, by principal and
+// by username. names remembers the usernames this answer already looked up.
+func (d *devices) namedJobRender(
+	ctx context.Context, job devicestore.PrinterJob, names map[string]string,
+) httpapi.DeviceJob {
+	out := jobRender(job)
+	if job.StartedBy == "" {
+		return out
+	}
+
+	out.StartedBy = job.StartedBy
+
+	name, seen := names[job.StartedBy]
+	if !seen && d.personName != nil {
+		name = d.personName(ctx, job.StartedBy)
+		names[job.StartedBy] = name
+	}
+
+	out.StartedByName = name
 
 	return out
 }
@@ -716,6 +777,8 @@ func (d *devices) JobHistory(
 
 	page := httpapi.DeviceJobPage{Items: make([]httpapi.DeviceJob, 0, limit), Limit: limit}
 
+	names := map[string]string{}
+
 	for index, job := range stored {
 		if index == limit {
 			page.Cursor = d.cursorAfter(ctx, id, stored[limit-1])
@@ -723,7 +786,7 @@ func (d *devices) JobHistory(
 			break
 		}
 
-		page.Items = append(page.Items, jobRender(job))
+		page.Items = append(page.Items, d.namedJobRender(ctx, job, names))
 	}
 
 	return page, nil
@@ -763,6 +826,8 @@ func (d *devices) ListJobs(
 
 	page := httpapi.JobPage{Items: make([]httpapi.DeviceJob, 0, limit), Limit: limit}
 
+	names := map[string]string{}
+
 	for index, job := range stored {
 		if index == limit {
 			page.Cursor = d.cursorAfter(ctx, query.DeviceID, stored[limit-1])
@@ -770,7 +835,7 @@ func (d *devices) ListJobs(
 			break
 		}
 
-		page.Items = append(page.Items, jobRender(job))
+		page.Items = append(page.Items, d.namedJobRender(ctx, job, names))
 	}
 
 	return page, nil

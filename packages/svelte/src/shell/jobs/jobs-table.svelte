@@ -108,6 +108,11 @@
             'progress',
             '@max-lg/jobs-table:hidden @xl/jobs-table:w-1/12',
           )}{/if}
+        {#if shows('startedBy')}
+          <TableHead class="whitespace-nowrap @max-lg/jobs-table:hidden"
+            >{t('jobs.startedBy')}</TableHead
+          >
+        {/if}
         <!-- A module's columns, headed with the title its manifest names. Like
              Started, Duration and Progress they fold away in a narrow table,
              and the rows view still shows their values. -->
@@ -199,6 +204,11 @@
                   {formatUnit(row.progress, '%')}
                 </span>
               </div>
+            </TableCell>
+          {/if}
+          {#if shows('startedBy')}
+            <TableCell class="whitespace-nowrap @max-lg/jobs-table:hidden">
+              {row.startedBy ?? ''}
             </TableCell>
           {/if}
           {#each columns as column (column.id)}

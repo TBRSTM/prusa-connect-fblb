@@ -530,6 +530,7 @@ func printLifecycleCase(t *testing.T, e jobEngine) {
 		"the print reached the row with nothing to show it as")
 	require.Nil(t, running.Current.Ended, "a print that is running carries an end")
 	require.False(t, running.Current.Started.IsZero())
+	require.NotEmpty(t, running.Current.StartedBy, "who started the print is not on the row")
 	require.Nil(t, running.Last, "the first print on a machine is reported as a previous one")
 
 	// The device render carries the same print, out of the state tree rather

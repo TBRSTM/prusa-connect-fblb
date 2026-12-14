@@ -313,11 +313,13 @@ var objects = []objectBinding{
 			"started", "ended",
 		},
 		Absent: map[string]string{
-			"device_id":    absentNotOnWire,
-			"object_count": absentObjectsNotPorted,
-			"objects":      absentObjectsNotPorted,
-			"outcome":      absentOutcomeNotPorted,
-			"size":         absentSizeNotPorted,
+			"device_id":       absentNotOnWire,
+			"object_count":    absentObjectsNotPorted,
+			"objects":         absentObjectsNotPorted,
+			"outcome":         absentOutcomeNotPorted,
+			"size":            absentSizeNotPorted,
+			"started_by":      absentNotOnWire,
+			"started_by_name": absentNotOnWire,
 		},
 	},
 	{

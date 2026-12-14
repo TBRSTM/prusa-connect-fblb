@@ -97,6 +97,7 @@ func TestTheHostSchemaRecordsEveryOwnersBaselineOnce(t *testing.T) {
 			"devicestore/20261116T120000_camera.sql",
 			"devicestore/20261201T121205_registration_waiting_beside_approved.sql",
 			"devicestore/20261207T135319_printer_job_size.sql",
+			"devicestore/20261211T120000_printer_job_label.sql",
 			"instanceid/0001_schema.sql",
 		}, ledgerNames(t, db))
 

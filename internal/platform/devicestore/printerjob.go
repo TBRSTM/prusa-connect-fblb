@@ -37,7 +37,8 @@ const (
 	// finished before the shutdown to the moment the process started.
 	upsertPrinterJobPrefix = `INSERT INTO printer_job
 		(printer_job_id, device_id, device_job_id, path, display_name, size, state,
-		 progress, time_remaining, started, ended, objects, outcome)
+		 progress, time_remaining, started, ended, objects, outcome,
+		 started_by)
 		VALUES `
 
 	// A print that has ended is finished, and every column of it is frozen at
@@ -71,6 +72,8 @@ const (
 				ELSE printer_job.objects END,
 			outcome = CASE WHEN printer_job.ended IS NULL THEN excluded.outcome
 				ELSE printer_job.outcome END,
+			started_by = CASE WHEN printer_job.started_by = '' THEN excluded.started_by
+				ELSE printer_job.started_by END,
 			ended = COALESCE(printer_job.ended, excluded.ended)`
 
 	// Newest first, which is the order both readers want: the current job is
@@ -109,16 +112,17 @@ const (
 	// printerJobColumns is the column list every read selects, in the order
 	// scanPrinterJob reads it.
 	printerJobColumns = `printer_job_id, device_id, device_job_id, path, display_name, size, state,
-			progress, time_remaining, started, ended, objects, outcome`
+			progress, time_remaining, started, ended, objects, outcome,
+			started_by`
 )
 
 const (
 	// jobColumns is how many parameters one job costs.
-	jobColumns = 13
+	jobColumns = 14
 
-	// jobBatchRows is how many jobs one statement carries. 76 rows of 13
-	// columns is 988 parameters, inside the 999 SQLite shipped before 3.32.
-	jobBatchRows = 76
+	// jobBatchRows is how many jobs one statement carries. 71 rows of 14
+	// columns is 994 parameters, inside the 999 SQLite shipped before 3.32.
+	jobBatchRows = 71
 )
 
 // ErrPrinterJobUnknownDevice reports a job written for a device the directory
@@ -183,6 +187,8 @@ type PrinterJob struct {
 	// was written without one holds none. This store holds the word and knows
 	// no set of them.
 	Outcome string
+
+	StartedBy string
 }
 
 // Running reports whether this print has not ended.
@@ -258,7 +264,7 @@ func jobArgs(batch []PrinterJob) []any {
 		out = append(out,
 			job.JobID, job.DeviceID, job.DeviceJobID, job.Path, job.DisplayName, job.Size, job.State,
 			job.Progress, job.TimeRemaining, job.Started.UTC(), endedValue(job.Ended), job.Objects,
-			outcomeValue(job))
+			outcomeValue(job), job.StartedBy)
 	}
 
 	return out
@@ -402,6 +408,7 @@ func scanPrinterJob(rows interface{ Scan(...any) error }) (PrinterJob, error) {
 	err := rows.Scan(
 		&job.JobID, &job.DeviceID, &job.DeviceJobID, &job.Path, &job.DisplayName, &job.Size, &job.State,
 		&job.Progress, &job.TimeRemaining, &job.Started, &ended, &job.Objects, &job.Outcome,
+		&job.StartedBy,
 	)
 	if err != nil {
 		return PrinterJob{}, failure("scan a printer job", err)

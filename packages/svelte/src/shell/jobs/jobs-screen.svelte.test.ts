@@ -104,6 +104,14 @@ describe('JobsScreen', () => {
       .toBeVisible();
   });
 
+  it('shows who started a print', async () => {
+    await render(JobsScreen, { props: { jobs: jobsRead(), store } });
+    await expect.element(header('User')).toBeVisible();
+    await expect
+      .element(page.getByRole('cell', { name: 'ada', exact: true }))
+      .toBeVisible();
+  });
+
   it('opens on the newest print and reorders on a header', async () => {
     await render(JobsScreen, { props: { jobs: jobsRead(), store } });
 

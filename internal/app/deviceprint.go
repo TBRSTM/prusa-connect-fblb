@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"github.com/prusa3d/prusa-connect/internal/authz"
@@ -326,4 +327,48 @@ func (d *devices) startDetached(
 	case <-ctx.Done():
 		return httpapi.DevicePrintResult{}, ctx.Err()
 	}
+}
+
+// printLabel is what the person who started a print through this server said
+// about it, and the weight its file names.
+type printLabel struct {
+	startedBy string
+}
+
+// printLabels holds the label of the print each device is about to begin,
+// until the row that print opens claims it. It is printStarts for the label,
+// and the newest start wins for the same reason.
+type printLabels struct {
+	mu       sync.Mutex
+	byDevice map[string]printLabel
+}
+
+func (p *printLabels) note(device string, label printLabel) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if p.byDevice == nil {
+		p.byDevice = map[string]printLabel{}
+	}
+
+	p.byDevice[device] = label
+}
+
+// take reads the label waiting for this device's next print and forgets it.
+func (p *printLabels) take(device string) (printLabel, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	held, ok := p.byDevice[device]
+	delete(p.byDevice, device)
+
+	return held, ok
+}
+
+// forget drops the label of a start the machine never carried out.
+func (p *printLabels) forget(device string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	delete(p.byDevice, device)
 }

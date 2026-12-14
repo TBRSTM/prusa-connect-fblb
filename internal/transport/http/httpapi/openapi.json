@@ -3319,6 +3319,14 @@
             "format": "date-time",
             "type": "string"
           },
+          "started_by": {
+            "description": "The principal who started the print through this server, such as user:ada. Absent for a print started at the machine or by a module.",
+            "type": "string"
+          },
+          "started_by_name": {
+            "description": "The username of the account behind started_by, present with started_by when this server holds that account.",
+            "type": "string"
+          },
           "state": {
             "description": "The machine's own word for what the print was doing when this row was last written. Read it as an open value: the states belong to the device kind that declares them.",
             "type": "string"

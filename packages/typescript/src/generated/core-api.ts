@@ -4794,6 +4794,10 @@ export interface components {
              * @description When this server first saw the print.
              */
             started: string;
+            /** @description The principal who started the print through this server, such as user:ada. Absent for a print started at the machine or by a module. */
+            started_by?: string;
+            /** @description The username of the account behind started_by, present with started_by when this server holds that account. */
+            started_by_name?: string;
             /** @description The machine's own word for what the print was doing when this row was last written. Read it as an open value: the states belong to the device kind that declares them. */
             state: string;
             /**

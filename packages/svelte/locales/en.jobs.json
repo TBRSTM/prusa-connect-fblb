@@ -17,6 +17,7 @@
   "jobs.search.label": "Search prints",
   "jobs.search.placeholder": "Search by file name…",
   "jobs.started": "Started",
+  "jobs.startedBy": "User",
   "jobs.state": "State",
   "jobs.title": "Jobs",
   "jobs.unit": "{count, plural, one {print} other {prints}}"

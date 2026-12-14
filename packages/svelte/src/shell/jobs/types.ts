@@ -17,7 +17,8 @@ export type JobFieldId =
   | 'state'
   | 'started'
   | 'duration'
-  | 'progress';
+  | 'progress'
+  | 'startedBy';
 
 /** One print, as the core answers it. */
 export interface JobRecord {
@@ -38,6 +39,10 @@ export interface JobRecord {
   ended?: string;
   /** The reported outcome of an ended print. */
   outcome?: components['schemas']['DeviceJob']['outcome'];
+  /** Who started the print, such as `user:ada`. */
+  started_by?: string;
+  /** The username behind `started_by`, when the server holds that account. */
+  started_by_name?: string;
 }
 
 /** One printer and what it has printed. */
@@ -77,6 +82,8 @@ export interface JobRow {
   running: boolean;
   detailHref: string;
   printerHref: string;
+  /** The person who started the print, by name. Absent when not known. */
+  startedBy: string | undefined;
 }
 
 /** The columns a reader may order the list by. */

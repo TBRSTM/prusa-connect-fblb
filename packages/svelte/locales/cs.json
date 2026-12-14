@@ -1263,6 +1263,7 @@
   "jobs.state": "Stav",
   "jobs.title": "Úlohy",
   "jobs.unit": "{count, plural, one {tisk} few {tisky} other {tisků}}",
+  "jobs.startedBy": "Uživatel",
   "nearbyPrinters.add": "Přidat tiskárnu",
   "nearbyPrinters.address": "{address}, port {port}",
   "nearbyPrinters.note": "Tiskárny v této síti, které mají zapnutý PrusaLink a nejsou mezi tvými tiskárnami. Být na tomto seznamu tiskárně nedává žádný přístup k tomuto serveru.",

@@ -98,6 +98,7 @@
         shows('started') ? formatDateTime(row.started) : undefined,
         shows('duration') ? span(row) : undefined,
         shows('progress') ? formatUnit(row.progress, '%') : undefined,
+        shows('startedBy') ? row.startedBy : undefined,
         columns.length > 0 ? moduleValues : undefined,
       ]}
       {...shows('preview') ? { leading: preview } : {}}

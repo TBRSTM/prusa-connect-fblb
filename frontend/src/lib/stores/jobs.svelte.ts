@@ -72,6 +72,10 @@ const recordOf = (job: FleetJob, live: number | undefined): JobRecord => ({
   started: job.started,
   ...(job.ended === undefined ? {} : { ended: job.ended }),
   ...(job.outcome === undefined ? {} : { outcome: job.outcome }),
+  ...(job.started_by === undefined ? {} : { started_by: job.started_by }),
+  ...(job.started_by_name === undefined
+    ? {}
+    : { started_by_name: job.started_by_name }),
 });
 
 /**

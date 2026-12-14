@@ -98,6 +98,7 @@
     { id: 'started', label: t('jobs.started') },
     { id: 'duration', label: t('jobs.duration') },
     { id: 'progress', label: t('jobs.progress') },
+    { id: 'startedBy', label: t('jobs.startedBy') },
   ];
 
   let query = $state('');

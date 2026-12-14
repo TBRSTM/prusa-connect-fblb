@@ -58,6 +58,28 @@ type identity struct {
 	open func() bool
 }
 
+// accountUsername names the person behind a user principal by the username of
+// the local account it is, and nobody on a deployment that keeps no accounts.
+func accountUsername(accounts httpapi.Accounts) func(context.Context, string) string {
+	if accounts == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, principal string) string {
+		subject, err := authz.ParseSubject(principal)
+		if err != nil || subject.Type() != humanSubjectType {
+			return ""
+		}
+
+		account, err := accounts.Get(ctx, subject.ID())
+		if err != nil {
+			return ""
+		}
+
+		return account.Username
+	}
+}
+
 // buildIdentity constructs the identity layer this process runs with.
 //
 // The branch is over which implementation is wired, never over whether a check

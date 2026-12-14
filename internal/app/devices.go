@@ -159,6 +159,12 @@ type devices struct {
 	// about to begin, until the row that print opens claims it. It is written
 	// on a caller's goroutine and read on the flush, so it carries its own.
 	printStarts *printStarts
+	// printLabels holds what the person who started the print each device is
+	// about to begin said about it, until the row that print opens claims it.
+	printLabels printLabels
+	// personName is the username behind a principal such as user:ada, and
+	// empty when no account holds it. Nil names nobody.
+	personName func(ctx context.Context, principal string) string
 
 	// identities binds a machine's fingerprint to the id this server addresses
 	// it by. It is the only place a device id is minted, and it
@@ -555,6 +561,7 @@ func (d *devices) Command(
 
 	if cmd.Verb == httpapi.StartPrintVerb {
 		entry.stopPrefetch()
+		d.printLabels.note(entry.id, printLabel{startedBy: principal})
 	}
 
 	// The gauge is moved either side of the call and not around the whole
@@ -588,6 +595,9 @@ func (d *devices) Command(
 	// The instruction is held for the print it starts, so the frame that opens
 	// that print can name it. A start the machine refused names nothing: see
 	// printStarts in devicejobevents.go.
+	if cmd.Verb == httpapi.StartPrintVerb && (err != nil || !result.OK) {
+		d.printLabels.forget(entry.id)
+	}
 	d.notePrintStart(entry.id, commandID, cmd.Verb, result, err)
 
 	// On a context detached from the request, so a command abandoned by its

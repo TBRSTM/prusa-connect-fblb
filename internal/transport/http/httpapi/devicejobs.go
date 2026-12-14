@@ -73,6 +73,10 @@ type DeviceJob struct {
 
 	ObjectCount *int        `json:"object_count,omitempty" doc:"How many objects of the print the machine reported that can be cancelled one by one, as of the last reading this row holds. It is absent when the machine said nothing about them, and 0 for a print that has none. A finished print keeps the count it ended with."`
 	Objects     []JobObject `json:"objects,omitempty"      doc:"The objects of the print that can be cancelled one by one, ordered by id, as of the last reading this row holds. A finished print keeps the objects it ended with, which says which of them were cancelled. It holds at most 256. When the machine reported more, every cancelled object is kept before the others, so an object missing from the list was not cancelled unless more than 256 were." maxItems:"256"`
+
+	StartedBy string `json:"started_by,omitempty" doc:"The principal who started the print through this server, such as user:ada. Absent for a print started at the machine or by a module."`
+	//nolint:lll // the huma tag is one field's whole contract and does not wrap.
+	StartedByName string `json:"started_by_name,omitempty" doc:"The username of the account behind started_by, present with started_by when this server holds that account."`
 }
 
 // DeviceJobs is what one device is printing and what it printed before that.

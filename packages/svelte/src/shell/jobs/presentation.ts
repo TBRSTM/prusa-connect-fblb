@@ -42,6 +42,17 @@ const spanOf = (record: JobRecord): number | undefined => {
 export const jobHref = (id: string): string =>
   `/jobs/${encodeURIComponent(id)}`;
 
+/**
+ * The name a person reads for a principal such as `user:ada`: the part after
+ * the kind.
+ */
+export const personOf = (principal: string | undefined): string | undefined => {
+  if (principal === undefined || principal === '') return undefined;
+  const at = principal.indexOf(':');
+
+  return at < 0 ? principal : principal.slice(at + 1);
+};
+
 const rowOf = (printer: JobsPrinter, record: JobRecord): JobRow => ({
   id: record.id,
   fileName: record.display_name,
@@ -60,6 +71,7 @@ const rowOf = (printer: JobsPrinter, record: JobRecord): JobRow => ({
   running: record.ended === undefined,
   detailHref: jobHref(record.id),
   printerHref: printerHref(printer.id),
+  startedBy: record.started_by_name ?? personOf(record.started_by),
 });
 
 /** Every print this instance could read, flattened across the printers. */
