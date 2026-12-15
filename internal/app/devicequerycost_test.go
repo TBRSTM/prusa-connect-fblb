@@ -193,6 +193,12 @@ func (quietRecords) EndPrinterJob(context.Context, string, time.Time, string) er
 
 func (quietRecords) DeleteEndedJobs(context.Context, time.Time) (int64, error) { return 0, nil }
 
+func (quietRecords) JobWeights(
+	context.Context, authz.Subject, time.Time, time.Time,
+) ([]devicestore.JobWeight, error) {
+	return nil, nil
+}
+
 func (quietRecords) EndedJobs(
 	context.Context, authz.Subject, devicestore.JobWindow,
 ) ([]devicestore.PrinterJob, error) {

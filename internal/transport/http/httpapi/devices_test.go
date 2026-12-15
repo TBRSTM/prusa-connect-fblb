@@ -129,6 +129,10 @@ func (noPrinters) ListJobs(context.Context, string, JobQuery) (JobPage, error) {
 
 func (noPrinters) ClearJobs(context.Context, string, time.Time) (int64, error) { return 0, nil }
 
+func (noPrinters) JobWeights(context.Context, string, JobWeightQuery) (JobWeights, error) {
+	return JobWeights{Devices: []DeviceWeight{}, Categories: []CategoryWeight{}}, nil
+}
+
 func (noPrinters) Print(
 	_ context.Context, _ string, id string, _ DevicePrint,
 ) (DevicePrintResult, error) {
@@ -215,6 +219,9 @@ type fakeFleet struct {
 
 	// cleared is what clearing the job list answers it deleted.
 	cleared int64
+
+	// weights is what the sums of printed filament answer.
+	weights JobWeights
 }
 
 func (f *fakeFleet) ListJobs(_ context.Context, _ string, query JobQuery) (JobPage, error) {
@@ -225,6 +232,10 @@ func (f *fakeFleet) ListJobs(_ context.Context, _ string, query JobQuery) (JobPa
 
 func (f *fakeFleet) ClearJobs(context.Context, string, time.Time) (int64, error) {
 	return f.cleared, f.refuse
+}
+
+func (f *fakeFleet) JobWeights(context.Context, string, JobWeightQuery) (JobWeights, error) {
+	return f.weights, f.refuse
 }
 
 // record runs one write to the fleet's recorded calls under its lock.

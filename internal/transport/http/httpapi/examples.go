@@ -309,6 +309,8 @@ func operationExamples() map[string]operationExample {
 
 		"clear-jobs": {Query: "before=2026-09-01T00:00:00Z", Response: ClearedJobs{Deleted: 42}},
 
+		"get-job-weights": {Query: "from=2026-09-01T00:00:00Z", Response: exampleJobWeights()},
+
 		"set-device-name": {
 			Request:  map[string]any{"name": exampleDeviceName},
 			Response: map[string]any{"name": exampleDeviceName},

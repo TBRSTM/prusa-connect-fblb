@@ -150,4 +150,6 @@ export interface JobsScreenProps {
    * administrator is given it, and without it the page offers no clearing.
    */
   onClear?: ((before: Date) => Promise<void>) | undefined;
+  /** Where the filament statistics are. Without it the page links nowhere. */
+  weightsHref?: string | undefined;
 }

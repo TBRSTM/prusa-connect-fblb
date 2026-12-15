@@ -760,6 +760,80 @@ The server answers `200`:
 }
 ```
 
+### `get-job-weights` {#get-job-weights}
+
+`GET /api/v1/jobs/weights`. The filament the fleet printed.
+
+The grams of filament the finished prints took, in all, by printer and by project type and filament owner. A print counts by the weight given when it was started, and a print that failed or was cancelled is left out, because that weight is not what it used.
+
+`from` and `to` bound when the prints ended. A `from` after a `to` is refused.
+
+It takes observe on each device, resolved inside the query, so a printer the caller reaches nothing on adds nothing to any sum.
+
+| parameter | in | type | required | description |
+|---|---|---|---|---|
+| `from` | query | `string` | no | Only prints that ended at or after this instant, as RFC 3339. Omitted is no lower bound. |
+| `to` | query | `string` | no | Only prints that ended at or before this instant, as RFC 3339. Omitted is no upper bound. |
+
+- credential: bearer token. The client method is `getJobWeights`
+- request body: none
+- response `200`: OK, `application/json` (`JobWeights`)
+- errors: `400`, `422`, `500`, each a [problem document](../../error-codes.md)
+
+#### Sample {#sample-get-job-weights}
+
+```sh
+curl "http://127.0.0.1:8080/api/v1/jobs/weights?from=2026-09-01T00%3A00%3A00Z" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+```ts
+await client.getJobWeights({
+  query: { from: "2026-09-01T00:00:00Z" },
+});
+```
+
+The server answers `200`:
+
+```json
+{
+  "categories": [
+    {
+      "filament_owner": "business",
+      "grams": 1100,
+      "prints": 10,
+      "project_type": "business"
+    },
+    {
+      "filament_owner": "personal",
+      "grams": 150.5,
+      "prints": 3,
+      "project_type": "personal"
+    },
+    {
+      "filament_owner": "",
+      "grams": 15,
+      "prints": 1,
+      "project_type": ""
+    }
+  ],
+  "devices": [
+    {
+      "device_id": "9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93",
+      "grams": 930.25,
+      "prints": 9
+    },
+    {
+      "device_id": "3c71e0b2-55a4-4d8e-9b1f-2a6d7c8e9f01",
+      "grams": 335.25,
+      "prints": 5
+    }
+  ],
+  "grams": 1265.5,
+  "prints": 14
+}
+```
+
 ### `list-device-files` {#list-device-files}
 
 `GET /api/v1/devices/{device_id}/files`. One directory of a printer's file tree.

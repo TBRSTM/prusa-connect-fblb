@@ -263,6 +263,12 @@ type records interface {
 	// newest print of each device.
 	DeleteEndedJobs(ctx context.Context, before time.Time) (int64, error)
 
+	// JobWeights sums the finished prints by device and label, against observe
+	// on each device.
+	JobWeights(
+		ctx context.Context, subject authz.Subject, from, to time.Time,
+	) ([]devicestore.JobWeight, error)
+
 	// EndedJobs is the page a device page scrolls and the page a module reads:
 	// the prints that have ended on one device, or on every device the subject
 	// may observe, newest first, resumed from where the last page stopped. The

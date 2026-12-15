@@ -1714,6 +1714,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/jobs/weights": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The filament the fleet printed
+     * @description The grams of filament the finished prints took, in all, by printer and by project type and filament owner. A print counts by the weight given when it was started, and a print that failed or was cancelled is left out, because that weight is not what it used.
+     *
+     *     `from` and `to` bound when the prints ended. A `from` after a `to` is refused.
+     *
+     *     It takes observe on each device, resolved inside the query, so a printer the caller reaches nothing on adds nothing to any sum.
+     */
+    get: operations["get-job-weights"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/jobs/{job_id}": {
     parameters: {
       query?: never;
@@ -4001,6 +4025,22 @@ export interface components {
       /** @description Whether the kind carries a number. */
       numeric: boolean;
     };
+    CategoryWeight: {
+      /** @description Whose filament the prints used: business, personal, or empty for prints started without a label. */
+      filament_owner: string;
+      /**
+       * Format: double
+       * @description The grams of filament those prints took.
+       */
+      grams: number;
+      /**
+       * Format: int64
+       * @description How many prints finished under this label.
+       */
+      prints: number;
+      /** @description What the prints were for: business, personal, or empty for prints started without a label, such as from the printer's own screen. */
+      project_type: string;
+    };
     ClearedJobs: {
       /**
        * Format: int64
@@ -5263,6 +5303,20 @@ export interface components {
       /** @description The storage resource holding the file, by the name it is declared under in the resources block. */
       storage: string;
     };
+    DeviceWeight: {
+      /** @description The printer, as the listing reports it. */
+      device_id: string;
+      /**
+       * Format: double
+       * @description The grams of filament those prints took, as given when each was started.
+       */
+      grams: number;
+      /**
+       * Format: int64
+       * @description How many prints finished on it.
+       */
+      prints: number;
+    };
     DiagnosticsInfo: {
       /** @description The title of each running extension that adds files to a bundle when extensions=true. */
       extensions: string[] | null;
@@ -5662,6 +5716,22 @@ export interface components {
        * @description The page size the server applied, which is the cap when a larger one was asked for.
        */
       limit: number;
+    };
+    JobWeights: {
+      /** @description One row per pair of project type and filament owner, heaviest first. */
+      categories: components["schemas"]["CategoryWeight"][] | null;
+      /** @description One row per printer that finished a print in the range, heaviest first. */
+      devices: components["schemas"]["DeviceWeight"][] | null;
+      /**
+       * Format: double
+       * @description The grams of filament those prints took.
+       */
+      grams: number;
+      /**
+       * Format: int64
+       * @description How many prints finished in the range, on the printers the caller may observe.
+       */
+      prints: number;
     };
     Journal: {
       /** @description The snapshot associated with this transaction. */
@@ -18485,6 +18555,96 @@ export interface operations {
       };
       /** @description Forbidden */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemError"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemError"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemError"];
+        };
+      };
+    };
+  };
+  "get-job-weights": {
+    parameters: {
+      query?: {
+        /** @description Only prints that ended at or after this instant, as RFC 3339. Omitted is no lower bound. */
+        from?: string;
+        /** @description Only prints that ended at or before this instant, as RFC 3339. Omitted is no upper bound. */
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "categories": [
+           *         {
+           *           "filament_owner": "business",
+           *           "grams": 1100,
+           *           "prints": 10,
+           *           "project_type": "business"
+           *         },
+           *         {
+           *           "filament_owner": "personal",
+           *           "grams": 150.5,
+           *           "prints": 3,
+           *           "project_type": "personal"
+           *         },
+           *         {
+           *           "filament_owner": "",
+           *           "grams": 15,
+           *           "prints": 1,
+           *           "project_type": ""
+           *         }
+           *       ],
+           *       "devices": [
+           *         {
+           *           "device_id": "9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93",
+           *           "grams": 930.25,
+           *           "prints": 9
+           *         },
+           *         {
+           *           "device_id": "3c71e0b2-55a4-4d8e-9b1f-2a6d7c8e9f01",
+           *           "grams": 335.25,
+           *           "prints": 5
+           *         }
+           *       ],
+           *       "grams": 1265.5,
+           *       "prints": 14
+           *     }
+           */
+          "application/json": components["schemas"]["JobWeights"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
         headers: {
           [name: string]: unknown;
         };

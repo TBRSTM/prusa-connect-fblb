@@ -26,7 +26,7 @@ const diagnosticsPath = "/api/v1/diagnostics"
 var unsafeFilename = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 type diagnosticsInput struct {
-	Modules    bool `query:"modules"    doc:"Include what modules wrote to standard error, scrubbed. Off by default: a module can print anything." example:"true"`
+	Modules    bool `query:"modules"    doc:"Include what modules wrote to standard error, scrubbed. Off by default: a module can print anything."                                                              example:"true"`
 	Extensions bool `query:"extensions" doc:"Include the files installed extensions add, such as the log lines a printer sent, scrubbed. Off by default: the files come from code this server does not review." example:"true"`
 	RawBody    []byte
 }

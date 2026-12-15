@@ -41,6 +41,7 @@ import type { ModuleLoader, SlotRegistry } from '@prusa/connect-ui/slots';
 import { type AppPath, PATHS } from './routes';
 import type { AppVersion } from './stores/app-version.svelte';
 import type { Jobs } from './stores/jobs.svelte';
+import type { JobWeights } from './stores/job-weights.svelte';
 import type { LeftDatabases } from './stores/left-databases.svelte';
 import type { ModuleCatalogue } from './stores/module-catalogue.svelte';
 import type { ModuleOperations } from './stores/module-operations.svelte';
@@ -62,6 +63,7 @@ import Extensions from './screens/extensions.svelte';
 import FileDetail from './screens/file-detail.svelte';
 import Home from './screens/home.svelte';
 import JobDetail from './screens/job-detail.svelte';
+import JobWeightsPage from './screens/job-weights.svelte';
 import JobsPage from './screens/jobs.svelte';
 import MaintenancePage from './screens/maintenance.svelte';
 import OldNetworkAddress from './screens/old-network-address.svelte';
@@ -138,6 +140,8 @@ export interface AppContext {
   jobs: Jobs;
   /** Builds the store of one print, found by its id. */
   jobDetail: (jobId: string) => JobRecord;
+  /** Builds the store of the filament the fleet printed. */
+  jobWeights: () => JobWeights;
   /** Builds the store of one page of the fleet, as the server filters and orders it. */
   fleetListing: () => FleetListing;
   /** This server's own files: the storages it declares and what is in them. */
@@ -207,6 +211,7 @@ export const SCREENS: ScreenRoute[] = [
   { pattern: PATHS.printerDetailTab, component: PrinterDetail },
   { pattern: PATHS.jobs, component: JobsPage },
   { pattern: PATHS.printerJobs, component: JobsPage },
+  { pattern: PATHS.jobWeights, component: JobWeightsPage },
   { pattern: PATHS.jobDetail, component: JobDetail },
   { pattern: PATHS.storage, component: StorageFiles },
   { pattern: PATHS.storageOldFile, component: OldFileAddress },

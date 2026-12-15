@@ -231,6 +231,7 @@ func exampleFleetOf(t *testing.T) exampleFleet {
 			history:   exampleDeviceJobHistory(),
 			fleetJobs: exampleJobPage(),
 			cleared:   sampled[ClearedJobs](t, "clear-jobs", "").Deleted,
+			weights:   exampleJobWeights(),
 			result:    sampled[PrinterResult](t, "send-device-command", ""),
 		},
 		sent:     sampled[DeviceTransfer](t, "send-device-file", "transfer"),
