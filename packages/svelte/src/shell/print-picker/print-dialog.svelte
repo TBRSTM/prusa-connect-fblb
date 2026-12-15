@@ -43,11 +43,13 @@
   import { stateBadgeVariant } from '../printers/presentation';
   import {
     type PrintPhase,
+    printLabelOf,
     printPhaseOf,
     printTargetsOf,
     slicedForOther,
   } from './presentation';
-  import type { PrintDialogProps, PrintTarget } from './types';
+  import PrintLabelFields from './print-label-fields.svelte';
+  import type { PrintDialogProps, PrintLabelDraft, PrintTarget } from './types';
 
   let {
     open,
@@ -74,6 +76,10 @@
   let busy = $state(false);
   let query = $state('');
   let selectedOnly = $state(false);
+  // What the print is for. Asked on every opening, so an answer given for
+  // one file is never carried to the next.
+  let draft = $state<PrintLabelDraft>({});
+  const label = $derived(printLabelOf(draft));
 
   /** The printers the last send did not start, each with why. */
   let failures = $state.raw<{ id: string; name: string; fault: FaultText }[]>(
@@ -200,6 +206,9 @@
     openedFile = fileKey;
     query = '';
     selectedOnly = false;
+    // The weight starts at what the slicer wrote, when the file says it.
+    const grams = untrack(() => details?.filament_g);
+    draft = grams === undefined ? {} : { filamentG: grams };
 
     clear();
     if (!open) return;
@@ -294,7 +303,15 @@
   const sendTo = async (ids: string[], replace: boolean): Promise<void> => {
     const sending = file;
     const key = fileKey;
-    if (!open || sending === undefined || key === undefined || busy) return;
+    const labelled = label;
+    if (
+      !open ||
+      sending === undefined ||
+      key === undefined ||
+      labelled === undefined ||
+      busy
+    )
+      return;
 
     const ready = ids.filter((id) => readyIds.has(id));
     const blocked = ids.filter((id) => !readyIds.has(id)).map(unavailable);
@@ -313,9 +330,10 @@
       },
       ready.map((deviceId) =>
         sending.storage === undefined
-          ? { deviceId, path: sending.source, size: sending.size }
+          ? { deviceId, path: sending.source, size: sending.size, label: labelled }
           : {
               deviceId,
+              label: labelled,
               // The file lands on the machine under its own name.
               path: sending.name,
               source: sending.source,
@@ -538,6 +556,14 @@
       {#if fileRef !== undefined}
         <SlotOutlet screen="print-dialog" name="print-section" {fileRef} />
       {/if}
+
+      <PrintLabelFields
+        value={draft}
+        disabled={busy}
+        onValue={(next: PrintLabelDraft) => {
+          draft = next;
+        }}
+      />
     </div>
 
     <div class="flex min-w-0 flex-col gap-3">
@@ -553,7 +579,10 @@
           {/snippet}
         </DialogClose>
         <Button
-          disabled={busy || sendable.length === 0 || file === undefined}
+          disabled={busy ||
+            sendable.length === 0 ||
+            file === undefined ||
+            label === undefined}
           aria-busy={busy}
           onclick={() => {
             void send();

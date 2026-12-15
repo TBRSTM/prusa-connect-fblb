@@ -543,6 +543,9 @@ func (d *devices) claimPrintLabels(
 
 		claimed[rows[index].DeviceID] = label
 		rows[index].StartedBy = label.startedBy
+		rows[index].ProjectType = label.projectType
+		rows[index].FilamentOwner = label.filamentOwner
+		rows[index].FilamentG = label.filamentG
 	}
 
 	return claimed
@@ -651,6 +654,14 @@ func jobRender(job devicestore.PrinterJob) httpapi.DeviceJob {
 	}
 
 	out.ObjectCount, out.Objects = renderJobObjects(job.Objects)
+
+	out.ProjectType = job.ProjectType
+	out.FilamentOwner = job.FilamentOwner
+
+	if job.FilamentG > 0 {
+		grams := job.FilamentG
+		out.FilamentG = &grams
+	}
 
 	return out
 }
@@ -839,6 +850,20 @@ func (d *devices) ListJobs(
 	}
 
 	return page, nil
+}
+
+// ClearJobs deletes the prints that ended before an instant. The route has
+// checked that the caller administers the organization.
+func (d *devices) ClearJobs(ctx context.Context, principal string, before time.Time) (int64, error) {
+	removed, err := d.records.DeleteEndedJobs(ctx, before)
+	if err != nil {
+		return 0, err
+	}
+
+	d.log.InfoContext(ctx, "ended prints were deleted from the job list",
+		"principal", principal, "before", before.UTC().Format(time.RFC3339), "deleted", removed)
+
+	return removed, nil
 }
 
 // fleetJobPage reads one page of ListJobs. A range of ends is the page of

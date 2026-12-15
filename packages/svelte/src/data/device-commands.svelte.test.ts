@@ -201,6 +201,61 @@ describe('DeviceCommands', () => {
     expect(store.last?.quiet).toBe(false);
   });
 
+  // The command route refuses the start verb, so a store that can ask what a
+  // print is for starts it through the print route with the answer.
+  it('starts a print through the print route with the answer it asked for', async () => {
+    const { client, calls } = stubClient();
+    const bodies: unknown[] = [];
+    client.printDeviceFile = (request) => {
+      bodies.push(request.body);
+
+      return Promise.resolve({
+        path: request.body.path,
+        command: { command_id: 'c-9', ok: true },
+      });
+    };
+    const store = createDeviceCommands(client, 'printer-1', {
+      askPrintLabel: () =>
+        Promise.resolve({
+          projectType: 'personal',
+          filamentOwner: 'business',
+          filamentG: 30,
+        }),
+    });
+
+    await expect(
+      store.send('core.command.start_print', { path: 'usb/a.gcode' }),
+    ).resolves.toEqual({ kind: 'accepted' });
+
+    expect(calls.verbs).toEqual([]);
+    expect(bodies).toEqual([
+      {
+        path: 'usb/a.gcode',
+        project_type: 'personal',
+        filament_owner: 'business',
+        filament_g: 30,
+      },
+    ]);
+    expect(store.last?.sent).toBe('core.command.start_print');
+  });
+
+  it('starts nothing when the person cancels the question', async () => {
+    const { client, calls } = stubClient();
+    const print = vi.fn();
+    client.printDeviceFile = print;
+    const store = createDeviceCommands(client, 'printer-1', {
+      askPrintLabel: () => Promise.resolve(undefined),
+    });
+
+    await expect(
+      store.send('core.command.start_print', { path: 'usb/a.gcode' }),
+    ).resolves.toEqual({ kind: 'unsent' });
+
+    expect(print).not.toHaveBeenCalled();
+    expect(calls.verbs).toEqual([]);
+    expect(store.log).toEqual([]);
+  });
+
   it('keeps the fault code when a printer refused a verb', async () => {
     const { client } = stubClient({ commandOk: false });
     const store = createDeviceCommands(client, 'printer-1');

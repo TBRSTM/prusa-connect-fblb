@@ -95,16 +95,18 @@ func TestAPrinterRefusalCarriesThePrintersOwnWordsToTheCaller(t *testing.T) {
 	listed := printers(t, running)
 	require.Len(t, listed, 1)
 
-	refused := running.call(t, http.MethodPost, "/api/v1/devices/"+listed[0].ID+"/commands",
-		`{"verb":"core.command.start_print","args":{"path":"`+unmountedPath+`"}}`)
+	refused := running.call(t, http.MethodPost, "/api/v1/devices/"+listed[0].ID+"/print",
+		`{"path":"`+unmountedPath+`","project_type":"personal","filament_owner":"personal","filament_g":12.5}`)
 
-	t.Logf("observed: POST /api/v1/devices/%s/commands answered %d %s",
+	t.Logf("observed: POST /api/v1/devices/%s/print answered %d %s",
 		listed[0].ID, refused.status, refused.body)
 
 	require.Equal(t, http.StatusOK, refused.status, refused.body)
 
-	var result httpapi.PrinterResult
-	require.NoError(t, json.Unmarshal([]byte(refused.body), &result))
+	var printed httpapi.DevicePrintResult
+	require.NoError(t, json.Unmarshal([]byte(refused.body), &printed))
+
+	result := printed.Command
 	require.False(t, result.OK, "the printer accepted a print from a stick that is not in it")
 
 	require.Contains(t, refused.body, `"machine_reason":"`+simulator.ReasonMediaNotInserted+`"`,

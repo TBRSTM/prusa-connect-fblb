@@ -45,7 +45,8 @@ export const JOBS_RETRY_MS = 30_000;
 const CONTINUITY_LOST = 'com.prusa.connect.stream.continuity.lost';
 
 /** What this store needs of the SDK, and no more. */
-export type JobsClient = Pick<PrusaConnect, 'listJobs'>;
+export type JobsClient = Pick<PrusaConnect, 'listJobs'> &
+  Partial<Pick<PrusaConnect, 'clearJobs'>>;
 
 /** What the store reads of a fleet: the printers, how the read went, its events. */
 export type JobsFleet = Pick<
@@ -76,6 +77,11 @@ const recordOf = (job: FleetJob, live: number | undefined): JobRecord => ({
   ...(job.started_by_name === undefined
     ? {}
     : { started_by_name: job.started_by_name }),
+  ...(job.project_type === undefined ? {} : { project_type: job.project_type }),
+  ...(job.filament_owner === undefined
+    ? {}
+    : { filament_owner: job.filament_owner }),
+  ...(job.filament_g === undefined ? {} : { filament_g: job.filament_g }),
 });
 
 /**
@@ -251,6 +257,18 @@ export class Jobs {
     this.#stale = false;
     this.#fault = undefined;
     this.#printer = undefined;
+  }
+
+  /**
+   * Deletes the prints that ended before `before`, which only an organization
+   * administrator may do, and reads the prints again. A refusal is thrown to
+   * the caller, which shows it where the person asked.
+   */
+  async clear(before: Date): Promise<void> {
+    if (this.#client.clearJobs === undefined) return;
+    await this.#client.clearJobs({ query: { before: before.toISOString() } });
+    this.#stale = true;
+    await this.load(this.#printer);
   }
 
   /**

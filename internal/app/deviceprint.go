@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"runtime/debug"
 	"sync"
 	"time"
 
 	"github.com/prusa3d/prusa-connect/internal/authz"
+	"github.com/prusa3d/prusa-connect/internal/printfile"
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpapi"
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 	"github.com/prusa3d/prusa-connect/sdk/deviceapi"
@@ -125,12 +127,27 @@ func (d *devices) printing(
 		return out, nil
 	}
 
+	// Held before the command is sent, because the machine may report the
+	// print it begins before the command's answer reaches this goroutine.
+	d.printLabels.note(id, printLabel{
+		startedBy:     principal,
+		projectType:   request.ProjectType,
+		filamentOwner: request.FilamentOwner,
+		filamentG:     filamentWeightOf(request, func() float64 { return d.filamentWeight(ctx, request) }),
+	})
+
 	result, err := d.Command(ctx, principal, id, httpapi.PrinterCommand{
 		Verb: httpapi.StartPrintVerb,
 		Args: map[string]string{httpapi.StartPrintPathArgument: out.Path},
 	})
 	if err != nil {
+		d.printLabels.forget(id)
+
 		return httpapi.DevicePrintResult{}, err
+	}
+
+	if !result.OK {
+		d.printLabels.forget(id)
 	}
 
 	out.Command = result
@@ -180,6 +197,107 @@ func noFileOfSize(path string) error {
 	return fault.StorageFileNotFound.
 		New("the printer holds no file of that name and size").
 		With(fault.StringParam("path", path))
+}
+
+// filamentWeightBudget bounds the read of a file's metadata before a print
+// starts. A file that cannot be read in time is printed with no weight.
+const filamentWeightBudget = 5 * time.Second
+
+// filamentWeightOf is the weight the person gave, and the file's own when they
+// gave none, which is a module's print.
+func filamentWeightOf(request httpapi.DevicePrint, fromFile func() float64) float64 {
+	if request.FilamentG > 0 {
+		return request.FilamentG
+	}
+
+	return fromFile()
+}
+
+// filamentWeight is the grams of filament the slicer wrote into the file a
+// print takes from a storage of this server, and 0 when it is not known. A
+// file the printer already holds cannot be read from here.
+func (d *devices) filamentWeight(ctx context.Context, request httpapi.DevicePrint) float64 {
+	if request.Storage == "" || d.files.host == nil {
+		return 0
+	}
+
+	reading, cancel := context.WithTimeout(ctx, filamentWeightBudget)
+	defer cancel()
+
+	content, err := d.files.content(reading, request.Storage, request.Source)
+	if err != nil {
+		return 0
+	}
+
+	return printfile.Read(reading, contentReaderAt{ctx: reading, content: content}, content.Size()).Details.FilamentG
+}
+
+// contentReaderAt reads a transfer's content at an offset, opening it once
+// per read.
+type contentReaderAt struct {
+	ctx     context.Context //nolint:containedctx // one parse, one context, ended with the call.
+	content connectorapi.Content
+}
+
+func (c contentReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	reader, err := c.content.Open(c.ctx, off)
+	if err != nil {
+		return 0, err //nolint:wrapcheck // the provider's own failure is what the parser is owed.
+	}
+
+	read, err := io.ReadFull(reader, p)
+	if closeErr := reader.Close(); err == nil && closeErr != nil {
+		err = closeErr
+	}
+
+	return read, err //nolint:wrapcheck // the provider's own failure is what the parser is owed.
+}
+
+// printLabel is what the person who started a print through this server said
+// about it, and the weight its file names.
+type printLabel struct {
+	startedBy     string
+	projectType   string
+	filamentOwner string
+	filamentG     float64
+}
+
+// printLabels holds the label of the print each device is about to begin,
+// until the row that print opens claims it. It is printStarts for the label,
+// and the newest start wins for the same reason.
+type printLabels struct {
+	mu       sync.Mutex
+	byDevice map[string]printLabel
+}
+
+func (p *printLabels) note(device string, label printLabel) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if p.byDevice == nil {
+		p.byDevice = map[string]printLabel{}
+	}
+
+	p.byDevice[device] = label
+}
+
+// take reads the label waiting for this device's next print and forgets it.
+func (p *printLabels) take(device string) (printLabel, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	held, ok := p.byDevice[device]
+	delete(p.byDevice, device)
+
+	return held, ok
+}
+
+// forget drops the label of a start the machine never carried out.
+func (p *printLabels) forget(device string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	delete(p.byDevice, device)
 }
 
 // StartPrint begins a print and answers once the transfer has opened.
@@ -327,48 +445,4 @@ func (d *devices) startDetached(
 	case <-ctx.Done():
 		return httpapi.DevicePrintResult{}, ctx.Err()
 	}
-}
-
-// printLabel is what the person who started a print through this server said
-// about it, and the weight its file names.
-type printLabel struct {
-	startedBy string
-}
-
-// printLabels holds the label of the print each device is about to begin,
-// until the row that print opens claims it. It is printStarts for the label,
-// and the newest start wins for the same reason.
-type printLabels struct {
-	mu       sync.Mutex
-	byDevice map[string]printLabel
-}
-
-func (p *printLabels) note(device string, label printLabel) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	if p.byDevice == nil {
-		p.byDevice = map[string]printLabel{}
-	}
-
-	p.byDevice[device] = label
-}
-
-// take reads the label waiting for this device's next print and forgets it.
-func (p *printLabels) take(device string) (printLabel, bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	held, ok := p.byDevice[device]
-	delete(p.byDevice, device)
-
-	return held, ok
-}
-
-// forget drops the label of a start the machine never carried out.
-func (p *printLabels) forget(device string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	delete(p.byDevice, device)
 }

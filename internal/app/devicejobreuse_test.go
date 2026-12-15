@@ -40,8 +40,7 @@ func TestAPrintThatReusesAJobNumberIsAPrintOfItsOwn(t *testing.T) {
 
 	// The first print, numbered 7, from start to end.
 	printer.SetJobID(7)
-	sendVerb(t, running, id,
-		`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+	startPrintOf(t, running, id, "usb/tangle.bgcode")
 
 	awaitJob(t, running, id, "the first print running", func(found httpapi.DeviceJobs) bool {
 		return found.Current != nil && found.Current.Path == "/usb/tangle.bgcode"
@@ -59,8 +58,7 @@ func TestAPrintThatReusesAJobNumberIsAPrintOfItsOwn(t *testing.T) {
 	// again, and the next print is numbered 7 as well.
 	sendVerb(t, running, id, `{"verb":"core.command.set_idle","args":{}}`)
 	printer.SetJobID(7)
-	sendVerb(t, running, id,
-		`{"verb":"core.command.start_print","args":{"path":"usb/examples/benchy.bgcode"}}`)
+	startPrintOf(t, running, id, "usb/examples/benchy.bgcode")
 
 	var seen httpapi.DeviceJobs
 
@@ -361,8 +359,7 @@ func TestAPrintIsReadByItsID(t *testing.T) {
 
 	id := printers(t, running)[0].ID
 
-	sendVerb(t, running, id,
-		`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+	startPrintOf(t, running, id, "usb/tangle.bgcode")
 
 	current := awaitJob(t, running, id, "a print running", func(found httpapi.DeviceJobs) bool {
 		return found.Current != nil && found.Current.ID != ""
@@ -432,8 +429,7 @@ func TestAPrintRunningAcrossARestartKeepsItsID(t *testing.T) {
 		id := printers(t, first)[0].ID
 
 		before.SetJobID(7)
-		sendVerb(t, first, id,
-			`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+		startPrintOf(t, first, id, "usb/tangle.bgcode")
 
 		running := awaitJob(t, first, id, "a print running", func(found httpapi.DeviceJobs) bool {
 			return found.Current != nil && found.Current.ID != ""
@@ -455,8 +451,7 @@ func TestAPrintRunningAcrossARestartKeepsItsID(t *testing.T) {
 		}, settle, 25*time.Millisecond, "the printer never reconnected to the restarted core")
 
 		after.SetJobID(7)
-		sendVerb(t, second, id,
-			`{"verb":"core.command.start_print","args":{"path":"usb/tangle.bgcode"}}`)
+		startPrintOf(t, second, id, "usb/tangle.bgcode")
 
 		// Two flushes, so the returning reading has been matched and written.
 		time.Sleep(2 * recordFlushInterval)

@@ -4,6 +4,7 @@ import type { PrusaConnect } from '@prusa/connect';
 
 import type {
   PrintAction,
+  PrintLabel,
   PrintOutcome,
   PrintRequest,
 } from '../../domain/actions';
@@ -136,6 +137,7 @@ export const printStoredFile = async (
     storage: string;
     source: string;
     name: string;
+    label: PrintLabel;
     replace?: boolean | undefined;
   },
 ): Promise<PrintOutcome> => {
@@ -152,6 +154,7 @@ export const printStoredFile = async (
   return printFile(client, {
     deviceId: request.deviceId,
     path,
+    label: request.label,
     source: request.source,
     storage: request.storage,
     replace: request.replace,
@@ -173,16 +176,23 @@ export const printFile = async (
   client: Pick<PrusaConnect, 'printDeviceFile'>,
   request: PrintRequest,
 ): Promise<PrintOutcome> => {
+  const label = {
+    project_type: request.label.projectType,
+    filament_owner: request.label.filamentOwner,
+    filament_g: request.label.filamentG,
+  };
   const answer = await client.printDeviceFile({
     path: { device_id: request.deviceId },
     body:
       request.storage === undefined
         ? {
             path: request.path,
+            ...label,
             ...(request.size === undefined ? {} : { size: request.size }),
           }
         : {
             path: request.path,
+            ...label,
             source: request.source ?? '',
             storage: request.storage,
             ...(request.replace === true ? { replace: true } : {}),
@@ -214,6 +224,7 @@ export const startPrint = (
     : printStoredFile(client, {
         deviceId: request.deviceId,
         name: request.path,
+        label: request.label,
         source: request.source ?? '',
         storage: request.storage,
         replace: request.replace,

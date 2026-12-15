@@ -307,6 +307,8 @@ func operationExamples() map[string]operationExample {
 		// The whole fleet's prints, running and ended, one page.
 		"list-jobs": {Query: "limit=50", Response: exampleJobPage()},
 
+		"clear-jobs": {Query: "before=2026-09-01T00:00:00Z", Response: ClearedJobs{Deleted: 42}},
+
 		"set-device-name": {
 			Request:  map[string]any{"name": exampleDeviceName},
 			Response: map[string]any{"name": exampleDeviceName},
@@ -395,6 +397,7 @@ func operationExamples() map[string]operationExample {
 		"print-device-file": {
 			Request: DevicePrint{
 				Storage: "local", Source: "models/bracket.bgcode", Path: "usb/bracket.bgcode",
+				ProjectType: "business", FilamentOwner: "business", FilamentG: 24.5,
 			},
 			Response: map[string]any{
 				"path": "usb/bracket.bgcode",

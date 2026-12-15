@@ -41,6 +41,12 @@ type DevicePrint struct {
 	Size     int64  `json:"size,omitempty"      doc:"Without a storage, the length in bytes the printer's file must have, such as the size a print's record carries. A file of another length and a file the printer reports as not found are refused with core.storage/FILE_NOT_FOUND and not started. Any other refusal from the printer is answered as the printer gave it. Refused together with storage."                  minimum:"0"`
 	Replace  bool   `json:"replace,omitempty"   doc:"With a storage, delete the file the printer holds at path before sending this one. Without it any file there other than this server's unchanged copy of the same stored file is refused with core.printer/FILE_NAME_TAKEN, so a page can ask the person first."`
 	KeepBoth bool   `json:"keep_both,omitempty" doc:"With a storage, send under a free name when the printer holds another file at path, such as usb/part[1].bgcode, keep the printer's file and print the one sent. The answer's path names the file that was started. Refused together with replace."`
+
+	// ProjectType, FilamentOwner and FilamentG are what the person says about
+	// the print. The route requires all three. A module's print carries none.
+	ProjectType   string  `json:"project_type"   enum:"business,personal" doc:"What the print is for: business or personal. It is stored on the print and shown in the jobs list."`
+	FilamentOwner string  `json:"filament_owner" enum:"business,personal" doc:"Whose filament the print uses: business or personal. It is stored on the print and shown in the jobs list."`
+	FilamentG     float64 `json:"filament_g"                              doc:"The weight of filament the print takes, in grams, as the person starting it gives it. It is stored on the print and shown in the jobs list." exclusiveMinimum:"0" maximum:"100000"`
 }
 
 // Upload is the send a print from a storage makes.

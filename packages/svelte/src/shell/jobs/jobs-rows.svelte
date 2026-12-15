@@ -16,6 +16,7 @@
   } from '../../primitives';
   import { stateBadgeVariant } from '../printers/presentation';
   import JobsRowActions from './jobs-row-actions.svelte';
+  import { purposeOf, weightOf } from './presentation';
   import type { JobColumn, JobFieldId, JobRow } from './types';
 
   let {
@@ -99,6 +100,15 @@
         shows('duration') ? span(row) : undefined,
         shows('progress') ? formatUnit(row.progress, '%') : undefined,
         shows('startedBy') ? row.startedBy : undefined,
+        shows('projectType') && row.projectType !== undefined
+          ? `${t('jobs.projectType')}: ${purposeOf(row.projectType)}`
+          : undefined,
+        shows('filamentOwner') && row.filamentOwner !== undefined
+          ? `${t('jobs.filamentOwner')}: ${purposeOf(row.filamentOwner)}`
+          : undefined,
+        shows('weight') && row.filamentG !== undefined
+          ? weightOf(row.filamentG)
+          : undefined,
         columns.length > 0 ? moduleValues : undefined,
       ]}
       {...shows('preview') ? { leading: preview } : {}}

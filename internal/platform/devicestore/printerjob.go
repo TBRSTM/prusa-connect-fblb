@@ -38,7 +38,7 @@ const (
 	upsertPrinterJobPrefix = `INSERT INTO printer_job
 		(printer_job_id, device_id, device_job_id, path, display_name, size, state,
 		 progress, time_remaining, started, ended, objects, outcome,
-		 started_by)
+		 started_by, project_type, filament_owner, filament_g)
 		VALUES `
 
 	// A print that has ended is finished, and every column of it is frozen at
@@ -74,6 +74,12 @@ const (
 				ELSE printer_job.outcome END,
 			started_by = CASE WHEN printer_job.started_by = '' THEN excluded.started_by
 				ELSE printer_job.started_by END,
+			project_type = CASE WHEN printer_job.project_type = '' THEN excluded.project_type
+				ELSE printer_job.project_type END,
+			filament_owner = CASE WHEN printer_job.filament_owner = '' THEN excluded.filament_owner
+				ELSE printer_job.filament_owner END,
+			filament_g = CASE WHEN printer_job.filament_g = 0 THEN excluded.filament_g
+				ELSE printer_job.filament_g END,
 			ended = COALESCE(printer_job.ended, excluded.ended)`
 
 	// Newest first, which is the order both readers want: the current job is
@@ -113,16 +119,29 @@ const (
 	// scanPrinterJob reads it.
 	printerJobColumns = `printer_job_id, device_id, device_job_id, path, display_name, size, state,
 			progress, time_remaining, started, ended, objects, outcome,
-			started_by`
+			started_by, project_type, filament_owner, filament_g`
+
+	// The ended prints before an instant, less the newest print of each
+	// device. That one stays because the flush matches the machine's next
+	// reading against it, and a reading matched to a deleted row would write
+	// the row again.
+	deleteEndedPrinterJobsSQL = `DELETE FROM printer_job
+		WHERE ended IS NOT NULL AND ended < ?
+			AND EXISTS (
+				SELECT 1 FROM printer_job k
+				WHERE k.device_id = printer_job.device_id
+					AND (k.started > printer_job.started
+						OR (k.started = printer_job.started
+							AND k.printer_job_id > printer_job.printer_job_id)))`
 )
 
 const (
 	// jobColumns is how many parameters one job costs.
-	jobColumns = 14
+	jobColumns = 17
 
-	// jobBatchRows is how many jobs one statement carries. 71 rows of 14
-	// columns is 994 parameters, inside the 999 SQLite shipped before 3.32.
-	jobBatchRows = 71
+	// jobBatchRows is how many jobs one statement carries. 58 rows of 17
+	// columns is 986 parameters, inside the 999 SQLite shipped before 3.32.
+	jobBatchRows = 58
 )
 
 // ErrPrinterJobUnknownDevice reports a job written for a device the directory
@@ -188,7 +207,14 @@ type PrinterJob struct {
 	// no set of them.
 	Outcome string
 
-	StartedBy string
+	// StartedBy, ProjectType and FilamentOwner are what the person who started
+	// the print through this server said about it, and FilamentG is the weight
+	// of filament the file says it takes. Each is written once: a later write
+	// that carries none keeps the stored value. Empty and 0 are not known.
+	StartedBy     string
+	ProjectType   string
+	FilamentOwner string
+	FilamentG     float64
 }
 
 // Running reports whether this print has not ended.
@@ -264,7 +290,7 @@ func jobArgs(batch []PrinterJob) []any {
 		out = append(out,
 			job.JobID, job.DeviceID, job.DeviceJobID, job.Path, job.DisplayName, job.Size, job.State,
 			job.Progress, job.TimeRemaining, job.Started.UTC(), endedValue(job.Ended), job.Objects,
-			outcomeValue(job), job.StartedBy)
+			outcomeValue(job), job.StartedBy, job.ProjectType, job.FilamentOwner, job.FilamentG)
 	}
 
 	return out
@@ -398,6 +424,23 @@ func (s *Store) EndPrinterJob(ctx context.Context, jobID string, ended time.Time
 	return nil
 }
 
+// DeleteEndedJobs removes the prints that ended before an instant and reports
+// how many it removed. The newest print of each device is kept whatever its
+// end, see deleteEndedPrinterJobsSQL.
+func (s *Store) DeleteEndedJobs(ctx context.Context, before time.Time) (int64, error) {
+	result, err := s.db.ExecContext(ctx, s.q(deleteEndedPrinterJobsSQL), before.UTC())
+	if err != nil {
+		return 0, failure("delete the ended printer jobs", err)
+	}
+
+	removed, err := result.RowsAffected()
+	if err != nil {
+		return 0, failure("count the deleted printer jobs", err)
+	}
+
+	return removed, nil
+}
+
 // scanPrinterJob reads one row of the job query.
 func scanPrinterJob(rows interface{ Scan(...any) error }) (PrinterJob, error) {
 	var (
@@ -408,7 +451,7 @@ func scanPrinterJob(rows interface{ Scan(...any) error }) (PrinterJob, error) {
 	err := rows.Scan(
 		&job.JobID, &job.DeviceID, &job.DeviceJobID, &job.Path, &job.DisplayName, &job.Size, &job.State,
 		&job.Progress, &job.TimeRemaining, &job.Started, &ended, &job.Objects, &job.Outcome,
-		&job.StartedBy,
+		&job.StartedBy, &job.ProjectType, &job.FilamentOwner, &job.FilamentG,
 	)
 	if err != nil {
 		return PrinterJob{}, failure("scan a printer job", err)

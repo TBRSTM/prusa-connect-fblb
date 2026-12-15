@@ -677,13 +677,21 @@ func TestTheBenchWalkthroughReadsListsPrintsAndCancels(t *testing.T) {
 	printable := firstPrintable(t, server, listed.ID, benchStorage, 0)
 
 	// Step 3, start a print, on the path the listing offered.
-	started := server.do(t, http.MethodPost, "/api/v1/devices/"+listed.ID+"/commands",
-		fmt.Sprintf(`{"verb":%q,"args":{"path":%q}}`, startPrintVerb, printable), nil)
+	started := server.do(
+		t,
+		http.MethodPost,
+		"/api/v1/devices/"+listed.ID+"/print",
+		fmt.Sprintf(
+			`{"path":%q,"project_type":"business","filament_owner":"business","filament_g":12.5}`,
+			printable,
+		),
+		nil,
+	)
 	if started.status != http.StatusOK {
 		t.Fatalf("starting a print answered %d: %s", started.status, started.body)
 	}
 
-	if started.decode(t)["ok"] != true {
+	if command, _ := started.decode(t)["command"].(map[string]any); command["ok"] != true {
 		t.Fatalf("the printer refused to start %s: %s", printable, started.body)
 	}
 

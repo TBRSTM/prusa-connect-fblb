@@ -37,6 +37,8 @@ export {
   PrintDialog,
   type PrintableFile,
   type PrintDialogProps,
+  PrintLabelDialog,
+  type PrintLabelDialogProps,
   printTargetOf,
   type PrintTargetOptions,
   printTargetsOf,

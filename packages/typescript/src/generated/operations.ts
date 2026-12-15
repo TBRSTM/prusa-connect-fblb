@@ -16,6 +16,7 @@ export const operationTable = {
   "check-access": { id: "check-access", method: "POST", path: "/api/v1/access/check", body: "application/json", response: "json", anonymous: false },
   "check-setup-oidc": { id: "check-setup-oidc", method: "POST", path: "/api/v1/setup/oidc", body: "application/json", response: "json", anonymous: true },
   "check-setup-storage": { id: "check-setup-storage", method: "POST", path: "/api/v1/setup/storage", body: "application/json", response: "json", anonymous: true },
+  "clear-jobs": { id: "clear-jobs", method: "DELETE", path: "/api/v1/jobs", response: "json", anonymous: false },
   "collect-app-pairing": { id: "collect-app-pairing", method: "POST", path: "/api/v1/auth/app-pairings/token", body: "application/json", response: "json", anonymous: true },
   "complete-login": { id: "complete-login", method: "GET", path: "/api/v1/auth/callback", response: "none", anonymous: true },
   "create-account": { id: "create-account", method: "POST", path: "/api/v1/auth/accounts", body: "application/json", response: "json", anonymous: false },
@@ -326,6 +327,18 @@ export interface Operations {
     },
     signal?: AbortSignal,
   ): Promise<operations["check-setup-storage"]["responses"][200]["content"]["application/json"]>;
+
+  /**
+   * DELETE /api/v1/jobs
+   *
+   * Delete the prints that ended before an instant
+   */
+  clearJobs(
+    request: {
+      query: operations["clear-jobs"]["parameters"]["query"];
+    },
+    signal?: AbortSignal,
+  ): Promise<operations["clear-jobs"]["responses"][200]["content"]["application/json"]>;
 
   /**
    * POST /api/v1/auth/app-pairings/token
@@ -2523,6 +2536,7 @@ export function bindOperations(transport: Transport): Operations {
     checkAccess: (request, signal) => transport.call(operationTable["check-access"], request, signal),
     checkSetupOidc: (request, signal) => transport.call(operationTable["check-setup-oidc"], request, signal),
     checkSetupStorage: (request, signal) => transport.call(operationTable["check-setup-storage"], request, signal),
+    clearJobs: (request, signal) => transport.call(operationTable["clear-jobs"], request, signal),
     collectAppPairing: (request, signal) => transport.call(operationTable["collect-app-pairing"], request, signal),
     completeLogin: (request = {}, signal) => transport.call(operationTable["complete-login"], request, signal),
     createAccount: (request, signal) => transport.call(operationTable["create-account"], request, signal),

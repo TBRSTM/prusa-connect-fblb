@@ -3,7 +3,7 @@
 import type { EventSubscription, StreamEvent } from '@prusa/connect';
 import { SvelteSet } from 'svelte/reactivity';
 
-import type { PrintOutcome, PrintRequest } from '../domain/actions';
+import type { PrintLabel, PrintOutcome, PrintRequest } from '../domain/actions';
 import { type DataFault, faultOf, NETWORK_FAULT } from './fault';
 import {
   type DeviceEntry,
@@ -98,6 +98,8 @@ export interface TakenName {
   readonly path: string;
   /** True when the file is to be printed once it lands, not only sent. */
   readonly print?: boolean | undefined;
+  /** What the print is for, for a file to be printed. */
+  readonly label?: PrintLabel | undefined;
   /** True when the file is a firmware image to be flashed once it lands. */
   readonly flash?: boolean | undefined;
   /**
@@ -133,6 +135,8 @@ export interface UploadHow extends SendHow {
   readonly replace?: boolean | undefined;
   /** Starts the file once it has landed. */
   readonly print?: boolean | undefined;
+  /** What the print is for. A file to be printed carries one. */
+  readonly label?: PrintLabel | undefined;
 }
 
 /**
@@ -389,14 +393,17 @@ export class Transfers {
           this.upload(body, waiting.path, {
             replace: true,
             print: waiting.print,
+            label: waiting.label,
             flash: waiting.flash,
           }),
         ),
       );
     }
-    if (waiting.print === true) {
+    if (waiting.print === true && waiting.label !== undefined) {
+      const label = waiting.label;
+
       return inTurn(() =>
-        this.print(waiting.storage, waiting.source, waiting.path, true),
+        this.print(waiting.storage, waiting.source, waiting.path, label, true),
       );
     }
     const answered = await inTurn(() =>
@@ -427,14 +434,24 @@ export class Transfers {
           this.upload(body, waiting.path, {
             keepBoth: true,
             print: waiting.print,
+            label: waiting.label,
             flash: waiting.flash,
           }),
         ),
       );
     }
-    if (waiting.print === true) {
+    if (waiting.print === true && waiting.label !== undefined) {
+      const label = waiting.label;
+
       return inTurn(() =>
-        this.print(waiting.storage, waiting.source, waiting.path, false, true),
+        this.print(
+          waiting.storage,
+          waiting.source,
+          waiting.path,
+          label,
+          false,
+          true,
+        ),
       );
     }
     const answered = await inTurn(() =>
@@ -454,10 +471,10 @@ export class Transfers {
   async printTaken(): Promise<PrintEnd | undefined> {
     const [waiting, ...rest] = this.#taken;
     this.#taken = rest;
-    if (waiting === undefined) return undefined;
+    if (waiting?.label === undefined) return undefined;
 
     return this.#printing(
-      { deviceId: this.#deviceId, path: waiting.path },
+      { deviceId: this.#deviceId, path: waiting.path, label: waiting.label },
       (thrown) => {
         this.#error = faultOf(thrown);
       },
@@ -664,7 +681,13 @@ export class Transfers {
   async upload(
     body: Blob,
     path: string,
-    { replace = false, keepBoth = false, print = false, flash }: UploadHow = {},
+    {
+      replace = false,
+      keepBoth = false,
+      print = false,
+      label,
+      flash,
+    }: UploadHow = {},
   ): Promise<UploadEnd> {
     const resets = this.#resets;
     this.#error = undefined;
@@ -696,6 +719,7 @@ export class Transfers {
       source: '',
       path,
       print,
+      label,
       flash,
       body,
     };
@@ -730,11 +754,11 @@ export class Transfers {
       );
       if (!current()) return { kind: 'cancelled' };
       this.#took(landed);
-      if (!print) return { kind: 'done', sent: landed };
+      if (!print || label === undefined) return { kind: 'done', sent: landed };
 
       this.#untrackUpload(path);
       const printed = await this.#printing(
-        { deviceId: this.#deviceId, path: landed.path },
+        { deviceId: this.#deviceId, path: landed.path, label },
         (thrown) => {
           this.#error = faultOf(thrown);
         },
@@ -814,17 +838,27 @@ export class Transfers {
     storage: string,
     source: string,
     path: string,
+    label: PrintLabel,
     replace = false,
     keepBoth = false,
   ): Promise<PrintEnd | undefined> {
     return this.#printing(
-      { deviceId: this.#deviceId, path, storage, source, replace, keepBoth },
+      {
+        deviceId: this.#deviceId,
+        path,
+        label,
+        storage,
+        source,
+        replace,
+        keepBoth,
+      },
       (thrown) => {
         this.#failed(thrown, replace || keepBoth, {
           storage,
           source,
           path,
           print: true,
+          label,
         });
       },
     );

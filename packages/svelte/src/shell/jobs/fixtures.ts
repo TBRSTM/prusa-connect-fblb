@@ -27,7 +27,11 @@ interface Sample {
   /** How long it ran. `null` for a print still on the bed. */
   ranMinutes: number | null;
   progress: number;
-  label?: Pick<JobRecord, 'started_by'>;
+  /** What the person who started it said about it, when they did. */
+  label?: Pick<
+    JobRecord,
+    'started_by' | 'project_type' | 'filament_owner' | 'filament_g'
+  >;
 }
 
 const recordOf = (sample: Sample): JobRecord => {
@@ -68,6 +72,9 @@ const SAMPLES: readonly Sample[] = [
     progress: 100,
     label: {
       started_by: 'user:ada',
+      project_type: 'business',
+      filament_owner: 'personal',
+      filament_g: 48.27,
     },
   },
   {
@@ -80,6 +87,8 @@ const SAMPLES: readonly Sample[] = [
     progress: 42,
     label: {
       started_by: 'user:jonas',
+      project_type: 'personal',
+      filament_owner: 'personal',
     },
   },
   {

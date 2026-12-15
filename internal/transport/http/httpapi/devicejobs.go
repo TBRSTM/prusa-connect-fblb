@@ -76,7 +76,10 @@ type DeviceJob struct {
 
 	StartedBy string `json:"started_by,omitempty" doc:"The principal who started the print through this server, such as user:ada. Absent for a print started at the machine or by a module."`
 	//nolint:lll // the huma tag is one field's whole contract and does not wrap.
-	StartedByName string `json:"started_by_name,omitempty" doc:"The username of the account behind started_by, present with started_by when this server holds that account."`
+	StartedByName string   `json:"started_by_name,omitempty" doc:"The username of the account behind started_by, present with started_by when this server holds that account."`
+	ProjectType   string   `json:"project_type,omitempty"    doc:"What the print is for, as the person who started it said. Absent for a print started at the machine or by a module."                                                                    enum:"business,personal"`
+	FilamentOwner string   `json:"filament_owner,omitempty"  doc:"Whose filament the print uses, as the person who started it said. Absent for a print started at the machine or by a module."                                                            enum:"business,personal"`
+	FilamentG     *float64 `json:"filament_g,omitempty"      doc:"The weight of filament the file says the print takes, in grams, read from the slicer's metadata when the print was started from a storage of this server. Absent when it is not known."`
 }
 
 // DeviceJobs is what one device is printing and what it printed before that.

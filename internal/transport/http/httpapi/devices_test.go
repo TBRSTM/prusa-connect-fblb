@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -126,6 +127,8 @@ func (noPrinters) ListJobs(context.Context, string, JobQuery) (JobPage, error) {
 	return JobPage{Items: []DeviceJob{}}, nil
 }
 
+func (noPrinters) ClearJobs(context.Context, string, time.Time) (int64, error) { return 0, nil }
+
 func (noPrinters) Print(
 	_ context.Context, _ string, id string, _ DevicePrint,
 ) (DevicePrintResult, error) {
@@ -209,12 +212,19 @@ type fakeFleet struct {
 	// every query that route handed the fleet.
 	fleetJobs       JobPage
 	fleetJobQueries []JobQuery
+
+	// cleared is what clearing the job list answers it deleted.
+	cleared int64
 }
 
 func (f *fakeFleet) ListJobs(_ context.Context, _ string, query JobQuery) (JobPage, error) {
 	f.record(func() { f.fleetJobQueries = append(f.fleetJobQueries, query) })
 
 	return f.fleetJobs, f.refuse
+}
+
+func (f *fakeFleet) ClearJobs(context.Context, string, time.Time) (int64, error) {
+	return f.cleared, f.refuse
 }
 
 // record runs one write to the fleet's recorded calls under its lock.

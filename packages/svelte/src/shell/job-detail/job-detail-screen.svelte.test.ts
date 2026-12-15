@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { ANSWERED_LABEL, answerPrintLabel } from '../../test/print-label';
+
 import { START_PRINT_VERB } from '../../data/services/print';
 import {
   type Device,
@@ -320,15 +322,20 @@ describe('JobDetailScreen', () => {
       }),
     });
     await page.getByRole('button', { name: 'Print again' }).click();
+    await answerPrintLabel();
     await page.getByRole('dialog').getByRole('button', { name: PRINT }).click();
 
     // The size names the file with its name, so the core starts no file of
     // another size at that path.
     expect(sent).toStrictEqual([
       {
+       
         deviceId: 'printer-1',
+       
+        label: ANSWERED_LABEL,
         path: '/usb/examples/bracket.bgcode',
         size: 482_113,
+     ,
       },
     ]);
   });

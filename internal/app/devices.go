@@ -561,7 +561,6 @@ func (d *devices) Command(
 
 	if cmd.Verb == httpapi.StartPrintVerb {
 		entry.stopPrefetch()
-		d.printLabels.note(entry.id, printLabel{startedBy: principal})
 	}
 
 	// The gauge is moved either side of the call and not around the whole
@@ -595,9 +594,6 @@ func (d *devices) Command(
 	// The instruction is held for the print it starts, so the frame that opens
 	// that print can name it. A start the machine refused names nothing: see
 	// printStarts in devicejobevents.go.
-	if cmd.Verb == httpapi.StartPrintVerb && (err != nil || !result.OK) {
-		d.printLabels.forget(entry.id)
-	}
 	d.notePrintStart(entry.id, commandID, cmd.Verb, result, err)
 
 	// On a context detached from the request, so a command abandoned by its

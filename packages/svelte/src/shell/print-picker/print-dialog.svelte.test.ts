@@ -13,6 +13,7 @@ import type {
 import { STATE_PATH } from '../../domain';
 import { expectNoViolations } from '../../test/axe';
 import { fakeDevice } from '../../test/fakes';
+import { ANSWERED_LABEL, answerPrintLabel } from '../../test/print-label';
 import PrintDialogOpener from '../../test/print-dialog-opener.svelte';
 import PrintDialogWithSlots from '../../test/print-dialog-with-slots.svelte';
 import PrintSectionProbe from '../../test/print-section-probe.svelte';
@@ -104,6 +105,7 @@ describe('PrintDialog', () => {
       props: props({ onPrint }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
     await expect
       .element(body().getByRole('button', { name: 'Replace' }))
@@ -135,6 +137,7 @@ describe('PrintDialog', () => {
     });
     await body().getByRole('checkbox', { name: 'MK4S #1042' }).click();
     await body().getByRole('checkbox', { name: 'MK4S #1043' }).click();
+    await answerPrintLabel();
     await printButton().click();
     const replace = body().getByRole('button', { name: 'Replace' });
     await expect.element(replace).toBeVisible();
@@ -157,6 +160,40 @@ describe('PrintDialog', () => {
     });
     await expect.element(body().getByRole('dialog')).toBeVisible();
     expect(onPrinted).not.toHaveBeenCalled();
+  });
+
+  // Every print says what it is for and whose filament it uses, so Print
+  // waits for both answers.
+  it('holds Print back until both questions are answered', async () => {
+    const onPrint = vi.fn(() => Promise.resolve(started));
+    await render(PrintDialog, { props: props({ onPrint }) });
+
+    await expect.element(printButton()).toBeDisabled();
+    await body().getByRole('combobox', { name: 'Project type' }).click();
+    await body().getByRole('option', { name: 'Business' }).click();
+    await expect.element(printButton()).toBeDisabled();
+    await body().getByRole('combobox', { name: 'Filament used' }).click();
+    await body().getByRole('option', { name: 'Business' }).click();
+    // The weight starts at what the slicer wrote, and an empty one holds
+    // Print back too.
+    const weight = body().getByRole('spinbutton', {
+      name: 'Filament weight (g)',
+    });
+    await expect.element(weight).toHaveValue(24.5);
+    await weight.fill('');
+    await expect.element(printButton()).toBeDisabled();
+    await weight.fill('30');
+    await printButton().click();
+
+    expect(onPrint).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        label: {
+          projectType: 'business',
+          filamentOwner: 'business',
+          filamentG: 30,
+        },
+      }),
+    );
   });
 
   it('draws no facts for a file that said nothing', async () => {
@@ -227,11 +264,13 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
 
     expect(sent).toEqual([
       {
         deviceId: 'idle-one',
+        label: ANSWERED_LABEL,
         path: 'bracket.bgcode',
         source: 'models/bracket.bgcode',
         storage: 'local',
@@ -254,10 +293,15 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
 
     expect(sent).toEqual([
-      { deviceId: 'idle-one', path: 'usb/bracket.bgcode' },
+      {
+        deviceId: 'idle-one',
+        label: ANSWERED_LABEL,
+        path: 'usb/bracket.bgcode',
+      },
     ]);
   });
 
@@ -266,6 +310,7 @@ describe('PrintDialog', () => {
     const onOpenChange = vi.fn();
     await render(PrintDialog, { props: props({ onOpenChange, onPrinted }) });
 
+    await answerPrintLabel();
     await printButton().click();
 
     await expect.poll(() => onPrinted.mock.calls).toEqual([[['idle-one']]]);
@@ -292,6 +337,7 @@ describe('PrintDialog', () => {
     await body()
       .getByRole('checkbox', { name: /MK4S #1043/ })
       .click();
+    await answerPrintLabel();
     await expect.element(printButton()).not.toBeDisabled();
     expect(onPrint).not.toHaveBeenCalled();
   });
@@ -320,6 +366,7 @@ describe('PrintDialog', () => {
     await body()
       .getByRole('checkbox', { name: /MK4S #1043/ })
       .click();
+    await answerPrintLabel();
     await printButton().click();
 
     await expect
@@ -359,6 +406,7 @@ describe('PrintDialog', () => {
     await body()
       .getByRole('checkbox', { name: /MK4S #1043/ })
       .click();
+    await answerPrintLabel();
     await printButton().click();
 
     await expect.element(body().getByText('printer is busy')).toBeVisible();
@@ -408,6 +456,7 @@ describe('PrintDialog', () => {
     await body()
       .getByRole('checkbox', { name: /MK4S #1043/ })
       .click();
+    await answerPrintLabel();
     await printButton().click();
 
     const question = body().getByRole('alertdialog');
@@ -447,6 +496,7 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
     const question = body().getByRole('alertdialog');
     await question.getByRole('button', { name: 'Cancel' }).click();
@@ -504,6 +554,7 @@ describe('PrintDialog', () => {
         printerOf('free-two', 'AAA #1', 'IDLE'),
       ],
     });
+    await answerPrintLabel();
     await printButton().click();
 
     await expect
@@ -526,6 +577,7 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
     await rerender({ open: false });
     late.settle(started);
@@ -540,6 +592,7 @@ describe('PrintDialog', () => {
       props: props({ onPrint: () => late.promise }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
     await rerender({ open: false });
     late.settle({
@@ -556,6 +609,7 @@ describe('PrintDialog', () => {
     expect(
       body().getByText('core.printer/COMMAND_REFUSED').elements(),
     ).toHaveLength(0);
+    await answerPrintLabel();
     await expect.element(printButton()).not.toBeDisabled();
   });
 
@@ -579,6 +633,7 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
 
     await expect
@@ -602,6 +657,7 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await printButton().click();
 
     await expect
@@ -681,6 +737,7 @@ describe('PrintDialog', () => {
       }),
     });
 
+    await answerPrintLabel();
     await expect.element(printButton()).toBeEnabled();
 
     await rerender({ devices: [printerOf('idle-one', 'MK4S #1042', 'ERROR')] });

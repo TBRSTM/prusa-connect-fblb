@@ -20,7 +20,7 @@
   } from '@prusa/connect-ui/data';
   import { translateFor } from '@prusa/connect-ui/i18n';
   import { Router, type RouterNavigation } from '@prusa/connect-ui/router';
-  import { homeOn } from '@prusa/connect-ui/domain';
+  import { homeOn, type PrintLabel } from '@prusa/connect-ui/domain';
   import {
     Alert,
     AlertDescription,
@@ -31,6 +31,7 @@
     announceNotice,
     AppShell,
     jobHref,
+    PrintLabelDialog,
     printerHref,
     SafeModeBanner,
     SignInScreen,
@@ -69,6 +70,7 @@
   import { AppVersion } from './lib/stores/app-version.svelte';
   import { type AppContext, type AppScreen, screenFor } from './lib/screens';
   import { LiveUpdates } from './lib/stores/live-updates.svelte';
+  import { PrintLabelPrompt } from './lib/stores/print-label-prompt.svelte';
   import { debounced, moduleRefresh } from './lib/stores/module-refresh';
   import {
     forgetEarlierPerson,
@@ -91,6 +93,7 @@
   } from './lib/stores/signed-in.svelte';
 
   const t = translateFor(APP_NAMESPACE);
+  const printLabels = new PrintLabelPrompt();
   const crashLog = log.scope('app-boundary');
   let downloadFailed = $state(false);
   const logCrash = (error: unknown): void => {
@@ -184,6 +187,7 @@
   // either of them started shows in both.
   const restart = new ServerRestart(client);
   let restartMayRun = $state<boolean | undefined>(undefined);
+  let administers = $state<boolean | undefined>(undefined);
   // What the adapters this server installed say a machine of each kind can do.
   const deviceStates = new DeviceStates(client);
   // What each reason a printer can carry an issue means.
@@ -440,6 +444,10 @@
       return preferences;
     },
     print: (request) => startPrint(client, request),
+    askPrintLabel: () => printLabels.ask(),
+    get administers() {
+      return administers;
+    },
     get params() {
       return router.params;
     },
@@ -533,6 +541,21 @@
     let current = true;
     void readRestartAccess(client).then((allowed) => {
       if (current) restartMayRun = allowed;
+    });
+
+    return () => {
+      current = false;
+    };
+  });
+
+  // Whether the person administers the organization, for controls such as
+  // clearing the job list. It is asked once per sign-in, in or out of safe mode.
+  $effect(() => {
+    administers = undefined;
+    if (session.status !== 'signed-in') return;
+    let current = true;
+    void readRestartAccess(client).then((allowed) => {
+      if (current) administers = allowed;
     });
 
     return () => {
@@ -650,6 +673,12 @@
       >
         <Screen {ctx} />
       </PersonScreen>
+      <PrintLabelDialog
+        open={printLabels.open}
+        onAnswer={(label: PrintLabel | undefined) => {
+          printLabels.answer(label);
+        }}
+      />
       {#snippet failed()}
         <div class="mx-auto max-w-md p-8">{@render crashPanel()}</div>
       {/snippet}

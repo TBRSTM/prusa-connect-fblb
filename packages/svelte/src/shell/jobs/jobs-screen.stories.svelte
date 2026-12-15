@@ -67,6 +67,15 @@
   <JobsScreen jobs={readRefused()} store={paged} />
 </Story>
 
+<!-- An organization administrator may clear the ended prints. -->
+<Story name="An Administrator Can Clear" asChild>
+  <JobsScreen
+    jobs={jobsRead()}
+    store={paged}
+    onClear={() => Promise.resolve()}
+  />
+</Story>
+
 <Story name="The Rows View" asChild>
   <JobsScreen jobs={jobsRead()} store={remembering({ view: 'rows' })} />
 </Story>

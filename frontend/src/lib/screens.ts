@@ -30,7 +30,11 @@ import type {
   Storage,
   Transfers,
 } from '@prusa/connect-ui/data';
-import { FEATURES, type PrintAction } from '@prusa/connect-ui/domain';
+import {
+  FEATURES,
+  type PrintAction,
+  type PrintLabel,
+} from '@prusa/connect-ui/domain';
 import type { LeaveCheck, RouteParams } from '@prusa/connect-ui/router';
 import type { ModuleLoader, SlotRegistry } from '@prusa/connect-ui/slots';
 
@@ -155,6 +159,16 @@ export interface AppContext {
   preferences: Preferences;
   /** Starts a print, from a storage of this server or from the printer's own files. */
   print: PrintAction;
+  /**
+   * Asks what a print is for and whose filament it uses, for a print started
+   * from a control with no form of its own. Undefined is a cancel.
+   */
+  askPrintLabel: () => Promise<PrintLabel | undefined>;
+  /**
+   * Whether this person administers the organization, from the one read
+   * behind that gate. Undefined until it has answered.
+   */
+  readonly administers: boolean | undefined;
   /** The parts the matched pattern named. */
   params: RouteParams;
   path: string;

@@ -62,6 +62,42 @@ printer refuses, and nothing that ran is undone.
 
 ## Operations {#operations}
 
+### `clear-jobs` {#clear-jobs}
+
+`DELETE /api/v1/jobs`. Delete the prints that ended before an instant.
+
+Deletes every print across the fleet that ended before `before`, for an organization administrator. A running print is never deleted. The newest print of each device is kept whatever its end, because this server matches the machine's next reading against it.
+
+| parameter | in | type | required | description |
+|---|---|---|---|---|
+| `before` | query | `string` | yes | Delete the prints that ended before this instant, as RFC 3339. |
+
+- credential: bearer token. The client method is `clearJobs`
+- request body: none
+- response `200`: OK, `application/json` (`ClearedJobs`)
+- errors: `400`, `401`, `403`, `422`, `500`, each a [problem document](../../error-codes.md)
+
+#### Sample {#sample-clear-jobs}
+
+```sh
+curl -X DELETE "http://127.0.0.1:8080/api/v1/jobs?before=2026-09-01T00%3A00%3A00Z" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+```ts
+await client.clearJobs({
+  query: { before: "2026-09-01T00:00:00Z" },
+});
+```
+
+The server answers `200`:
+
+```json
+{
+  "deleted": 42
+}
+```
+
 ### `create-device-folder` {#create-device-folder}
 
 `POST /api/v1/devices/{device_id}/folders`. Make a folder on a printer's storage.
@@ -1816,7 +1852,10 @@ curl -X POST "http://127.0.0.1:8080/api/v1/devices/9f2a4c18-6d3b-4e07-b5a1-8c0f2
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
+    "filament_g": 24.5,
+    "filament_owner": "business",
     "path": "usb/bracket.bgcode",
+    "project_type": "business",
     "source": "models/bracket.bgcode",
     "storage": "local"
   }'
@@ -1826,7 +1865,10 @@ curl -X POST "http://127.0.0.1:8080/api/v1/devices/9f2a4c18-6d3b-4e07-b5a1-8c0f2
 await client.printDeviceFile({
   path: { device_id: "9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93" },
   body: {
+    filament_g: 24.5,
+    filament_owner: "business",
     path: "usb/bracket.bgcode",
+    project_type: "business",
     source: "models/bracket.bgcode",
     storage: "local",
   },
@@ -2033,7 +2075,7 @@ The server answers `200`:
 
 `POST /api/v1/devices/{device_id}/commands`. Send a command to a device.
 
-Validates the command against the capability set this server resolved for the device and, only if it passes, sends it. A verb the device does not have and an argument the verb does not accept are both refused here, so the driver is never reached with something nothing checked. It takes operate on the device.
+Validates the command against the capability set this server resolved for the device and, only if it passes, sends it. A verb the device does not have and an argument the verb does not accept are both refused here, so the driver is never reached with something nothing checked. core.command.start_print is refused here: a print is started through print-device-file, which takes what the print is for. It takes operate on the device.
 
 | parameter | in | type | required | description |
 |---|---|---|---|---|

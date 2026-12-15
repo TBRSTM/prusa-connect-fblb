@@ -559,6 +559,7 @@ func TestAPrintStartsOnTheWholeFileAfterItsCallerLeft(t *testing.T) {
 	caller, leave := context.WithCancel(t.Context())
 	answer := bench.post(caller, "/api/v1/devices/"+bench.id+"/print", map[string]any{
 		"storage": relayStorage, "source": "print.gcode", "path": "usb/print.gcode",
+		"project_type": "business", "filament_owner": "personal", "filament_g": 12.5,
 	})
 
 	bench.held(t)

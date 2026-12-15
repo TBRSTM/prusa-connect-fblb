@@ -3,9 +3,20 @@ import type { PrintDetails } from '../../data/services/storage';
 import type {
   Device,
   PrintAction,
+  PrintLabel,
   PrinterState,
   StateTransition,
 } from '../../domain';
+
+/** The answers to what a print is for, while the person is still choosing. */
+export type PrintLabelDraft = Partial<PrintLabel>;
+
+export interface PrintLabelDialogProps {
+  /** True while the question is asked. */
+  open: boolean;
+  /** Called with both answers, or with undefined when the person cancels. */
+  onAnswer: (label: PrintLabel | undefined) => void;
+}
 
 /**
  * The file the picker is about. It is on a storage of this server, or it is

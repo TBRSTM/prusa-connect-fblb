@@ -29,6 +29,12 @@ interface Upload {
 
 // The fakes hold their rows in `$state`, as the real stores do, so the rows
 // the store derives follow what a test writes into them.
+const label = {
+  projectType: 'business',
+  filamentOwner: 'personal',
+  filamentG: 12.5,
+} as const;
+
 const fakes = () => {
   const uploads: Upload[] = $state([]);
   // The replace flag of every upload, in order.
@@ -181,6 +187,8 @@ const fakes = () => {
   let refuse = false;
   const sent: string[] = [];
   const printed: string[] = [];
+  // The label each print was started with.
+  const labels: unknown[] = [];
   const sources: string[] = [];
   // How each send was asked for, beside where it goes.
   const hows: (SendHow | boolean | undefined)[] = [];
@@ -194,9 +202,10 @@ const fakes = () => {
       storage: string,
       source: string,
       path: string,
-      _replace?: boolean,
+      fourth?: unknown,
       how?: SendHow | boolean,
     ): Promise<never> => {
+      if (kind === 'print') labels.push(fourth);
       if (kind === 'send') hows.push(how);
       if (kind === 'print') printed.push(path);
       sent.push(path);
@@ -262,6 +271,7 @@ const fakes = () => {
     stopping,
     sent,
     printed,
+    labels,
     sources,
     hows,
     waiting,
@@ -424,11 +434,13 @@ describe('Sends', () => {
     const printing = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
       keep: '',
       print: true,
+      label,
     });
     f.finishUpload(true);
     await tick();
     expect(sends.rows[0]?.step).toBe('sending');
     expect(f.printed).toEqual(['usb/cube.bgcode']);
+    expect(f.labels).toEqual([label]);
 
     f.finishSend(true);
     expect(await printing).toBe('done');
@@ -490,6 +502,7 @@ describe('Sends', () => {
     const printing = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
       keep: '',
       print: true,
+      label,
       onRefused: (ended) => refused.push(ended.fault?.code),
     });
     f.finishUpload(true);
@@ -506,6 +519,7 @@ describe('Sends', () => {
 
     const printing = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
       print: true,
+      label,
     });
     f.finishTemporary(true);
     await tick();
@@ -745,6 +759,7 @@ describe('Sends', () => {
       {
         keep: '',
         print: true,
+        label,
       },
     );
     const second = sends.send(
@@ -1568,6 +1583,7 @@ describe('Sends, kept or not', () => {
     const done = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
       keep: '',
       print: true,
+      label,
     });
     f.refuseUpload('taken');
     await tick();
@@ -1839,6 +1855,7 @@ describe('Sends and a name the printer holds', () => {
       'usb',
       {
         print: true,
+        label,
       },
     );
     const copied = sends.send(
@@ -2486,7 +2503,7 @@ describe('Sends straight to a printer', () => {
       'Printer 1',
       'local',
       'usb',
-      { stream: true, ...how },
+      { stream: true, ...how, label: how.print === true ? label : undefined },
     );
 
   it('reads the printer’s folder before any byte goes, then sends with its own progress and stores nothing', async () => {
@@ -2912,6 +2929,7 @@ describe('Sends straight to a printer', () => {
       {
         stream: true,
         print: true,
+        label,
         onRefused: (ended) => {
           refused.push(ended.answer?.ok);
         },

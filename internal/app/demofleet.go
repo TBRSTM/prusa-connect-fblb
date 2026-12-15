@@ -60,7 +60,6 @@ const (
 // holding still. The path is the storage-prefixed spelling the file listing
 // returns, which is the one a person types into the same endpoint.
 const (
-	demoStartVerb = "core.command.start_print"
 	demoPrintPath = "usb/tangle.bgcode"
 	// demoJobFrames is how many telemetry frames the print takes. At the
 	// simulator's 1 Hz printing cadence that is five minutes, so the progress a
@@ -395,10 +394,13 @@ func (f *demoFleet) fleetPage(ctx context.Context, opts DemoOptions) demoListing
 // the server said. A demo where nothing is printing shows a fleet holding
 // still, and holding still is what a filled table looks like.
 func (f *demoFleet) startPrint(ctx context.Context, opts DemoOptions, id string) string {
-	body := fmt.Sprintf(`{"verb":%q,"args":{"path":%q}}`, demoStartVerb, demoPrintPath)
+	body := fmt.Sprintf(
+		`{"path":%q,"project_type":"business","filament_owner":"business","filament_g":12.5}`,
+		demoPrintPath,
+	)
 
 	status, err := f.retry(ctx, func() (int, error) {
-		return f.call(ctx, http.MethodPost, opts.baseURL()+"/api/v1/devices/"+id+"/commands", body, nil)
+		return f.call(ctx, http.MethodPost, opts.baseURL()+"/api/v1/devices/"+id+"/print", body, nil)
 	})
 	if err != nil {
 		return "the print could not be started: " + err.Error()

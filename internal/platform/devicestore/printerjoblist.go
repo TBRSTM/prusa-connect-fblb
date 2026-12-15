@@ -35,7 +35,7 @@ const (
 const (
 	fleetJobsSelect = `SELECT j.printer_job_id, j.device_id, j.device_job_id, j.path, j.display_name, j.size, j.state,
 		j.progress, j.time_remaining, j.started, j.ended, j.objects, j.outcome,
-		j.started_by
+		j.started_by, j.project_type, j.filament_owner, j.filament_g
 	FROM printer_job j
 	WHERE `
 

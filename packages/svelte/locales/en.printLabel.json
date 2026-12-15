@@ -1,0 +1,11 @@
+{
+  "printLabel.choose": "Choose…",
+  "printLabel.confirm": "Print",
+  "printLabel.filamentOwner": "Filament used",
+  "printLabel.note": "Say what this print is for, whose filament it uses and how many grams of filament it takes. The answers are kept with the print in Jobs.",
+  "printLabel.projectType": "Project type",
+  "printLabel.purpose.business": "Business",
+  "printLabel.purpose.personal": "Personal",
+  "printLabel.title": "Before the print starts",
+  "printLabel.weight": "Filament weight (g)"
+}
